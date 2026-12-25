@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 // Extrait de main_screen.dart lors du decoupage : contenu inchange.
 
 class ResizableSplitView extends StatefulWidget {
@@ -90,7 +92,7 @@ class _ResizableSplitViewState extends State<ResizableSplitView> {
                       width: widget.axis == Axis.horizontal ? 2 : 30,
                       height: widget.axis == Axis.vertical ? 2 : 30,
                       decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: SenAlgoTheme.muted.withValues(alpha: 0.35),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),

@@ -29,7 +29,7 @@ Future<ProviderContainer> afficherPilotable(WidgetTester tester) async {
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
-    child: MaterialApp(theme: SenAlgoTheme.darkTheme, home: const MainScreen()),
+    child: MaterialApp(theme: SenAlgoTheme.theme, home: const MainScreen()),
   ));
   await tester.pumpAndSettle();
   return container;

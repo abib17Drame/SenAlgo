@@ -37,14 +37,14 @@ Future<void> showPythonTranslationDialog(BuildContext context, String source) {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(color: SenAlgoTheme.neonYellow.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                  child: const Icon(Icons.code_rounded, color: SenAlgoTheme.neonYellow, size: 22),
+                  child: Icon(Icons.code_rounded, color: SenAlgoTheme.neonYellow, size: 22),
                 ),
                 const SizedBox(width: 12),
                 const Expanded(child: Text('Traduction en Python', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
                 IconButton(tooltip: 'Fermer la traduction', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(dialogContext)),
               ]),
               const SizedBox(height: 12),
-              const Text('Le même algorithme, dans un autre langage.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.6)),
+              Text('Le même algorithme, dans un autre langage.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.6)),
               const SizedBox(height: 20),
               Expanded(child: Container(
                 width: double.infinity,

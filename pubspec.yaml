@@ -43,6 +43,9 @@ dependencies:
   shared_preferences: ^2.5.5
   # Contrôle de l'empreinte des mises à jour téléchargées.
   crypto: ^3.0.7
+  # Partage par lien : programme compressé dans l'adresse, envoi sur WhatsApp.
+  archive: ^4.0.9
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

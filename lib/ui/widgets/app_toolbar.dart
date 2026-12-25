@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/update/release_info.dart';
+import 'bascule_theme.dart';
 import '../../state/execution_provider.dart';
 import '../theme.dart';
 
@@ -22,6 +23,8 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onRunStepByStep;
   final VoidCallback onRun;
   final VoidCallback? onShowHelp;
+  final VoidCallback? onLearn;
+  final VoidCallback? onShare;
 
   /// Absent sur le Web, où l'application est toujours à jour.
   final VoidCallback? onCheckUpdate;
@@ -34,7 +37,7 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
     required this.onClearCode, required this.onShowPython,
     required this.onStop, required this.onStep,
     required this.onToggleAutoPlay, required this.onRunStepByStep,
-    required this.onRun, this.onShowHelp, this.onCheckUpdate,
+    required this.onRun, this.onShowHelp, this.onCheckUpdate, this.onLearn, this.onShare,
   });
 
   @override
@@ -54,15 +57,21 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
           children: [
             Text('Ton espace de travail', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            const Text('Les outils pour écrire, enregistrer et apprendre.', style: TextStyle(color: SenAlgoTheme.muted)),
+            Text('Les outils pour écrire, enregistrer et apprendre.', style: TextStyle(color: SenAlgoTheme.muted)),
             const SizedBox(height: 20),
             _tool(sheetContext, Icons.note_add_outlined, 'Nouveau fichier', 'Partir d’un programme modèle', onNewFile),
             _tool(sheetContext, Icons.folder_open_outlined, 'Ouvrir un fichier .algo', 'Retrouver un programme sur ton appareil', onOpenFile),
             _tool(sheetContext, Icons.save_outlined, 'Sauvegarder', 'Exporter ton programme en fichier .algo', onSaveFile),
+            if (onShare != null)
+              _tool(sheetContext, Icons.share_outlined, 'Partager par lien', 'Envoyer ton programme, sur WhatsApp par exemple', onShare!),
             const Divider(height: 24),
+            if (onLearn != null)
+              _tool(sheetContext, Icons.school_outlined, 'Apprendre', 'Des leçons animées, pas à pas', onLearn!),
+            _tool(sheetContext, SenAlgoTheme.clair ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+                SenAlgoTheme.clair ? 'Mode sombre' : 'Mode clair', 'Changer les couleurs de l’application', () => BasculeTheme.basculer(context)),
             _tool(sheetContext, Icons.code_rounded, 'Traduire en Python', 'Voir et copier le programme traduit', onShowPython),
             if (onShowHelp != null)
-              _tool(sheetContext, Icons.school_outlined, 'Guide du langage', 'Syntaxe, saisie et raccourcis', onShowHelp!),
+              _tool(sheetContext, Icons.menu_book_outlined, 'Guide du langage', 'Syntaxe, saisie et raccourcis', onShowHelp!),
             if (onCheckUpdate != null)
               _tool(sheetContext, Icons.system_update_alt_rounded, 'Rechercher une mise à jour', 'Version installée : $versionActuelle', onCheckUpdate!),
             const Divider(height: 24),
@@ -79,10 +88,10 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
       leading: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(color: SenAlgoTheme.raisedSurface, borderRadius: BorderRadius.circular(12)),
-        child: Icon(icon, color: destructive ? Colors.redAccent : SenAlgoTheme.neonCyan, size: 22),
+        child: Icon(icon, color: destructive ? SenAlgoTheme.error : SenAlgoTheme.neonCyan, size: 22),
       ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, style: const TextStyle(color: SenAlgoTheme.muted, fontSize: 12)),
+      subtitle: Text(subtitle, style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12)),
       trailing: const Icon(Icons.chevron_right_rounded, size: 20),
       onTap: () { Navigator.pop(context); action(); },
     );
@@ -111,7 +120,7 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('SenAlgo', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-              if (!isCompact) const Text('L’algorithmique prend vie.', style: TextStyle(fontSize: 12, color: SenAlgoTheme.muted)),
+              if (!isCompact) Text('L’algorithmique prend vie.', style: TextStyle(fontSize: 12, color: SenAlgoTheme.muted)),
             ],
           )),
         ],
@@ -121,8 +130,15 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
           IconButton(tooltip: 'Ouvrir un fichier .algo', onPressed: onOpenFile, icon: const Icon(Icons.folder_open_outlined, size: 21)),
           IconButton(tooltip: 'Sauvegarder', onPressed: onSaveFile, icon: const Icon(Icons.save_outlined, size: 21)),
         ],
+        if (onLearn != null)
+          IconButton(tooltip: 'Apprendre l’algorithmique', onPressed: onLearn, icon: Icon(Icons.school_outlined, color: SenAlgoTheme.neonGreen, size: 22)),
         examplesMenu,
-        if (!isMobile && MediaQuery.sizeOf(context).width >= 1100) IconButton(tooltip: 'Traduire en Python', onPressed: onShowPython, icon: const Icon(Icons.code_rounded, size: 21)),
+        if (!isMobile && MediaQuery.sizeOf(context).width >= 1100) ...[
+          IconButton(tooltip: 'Traduire en Python', onPressed: onShowPython, icon: const Icon(Icons.code_rounded, size: 21)),
+          if (onShare != null)
+            IconButton(tooltip: 'Partager par lien', onPressed: onShare, icon: const Icon(Icons.share_outlined, size: 20)),
+          const BoutonTheme(),
+        ],
         IconButton(tooltip: 'Outils du programme', onPressed: () { FocusManager.instance.primaryFocus?.unfocus(); _showTools(context); }, icon: const Icon(Icons.more_horiz_rounded)),
         if (!isMobile) ...[
           const SizedBox(width: 10),

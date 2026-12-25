@@ -26,6 +26,8 @@ class _AnimatedVariableRowState extends State<AnimatedVariableRow> with SingleTi
       begin: SenAlgoTheme.neonGreen.withValues(alpha: 0.4),
       end: Colors.transparent,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    // Sans ce départ, la ligne resterait verte jusqu'au premier changement.
+    _controller.forward();
   }
 
   @override
@@ -65,7 +67,7 @@ class _AnimatedVariableRowState extends State<AnimatedVariableRow> with SingleTi
                 flex: 2,
                 child: Text(
                   widget.name,
-                  style: const TextStyle(color: SenAlgoTheme.neonCyan, fontSize: 14),
+                  style: TextStyle(color: SenAlgoTheme.neonCyan, fontSize: 14),
                 ),
               ),
               const SizedBox(width: 8),
@@ -73,7 +75,7 @@ class _AnimatedVariableRowState extends State<AnimatedVariableRow> with SingleTi
                 flex: 3,
                 child: Text(
                   _formatValue(widget.value),
-                  style: const TextStyle(color: SenAlgoTheme.neonGreen, fontSize: 14, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: SenAlgoTheme.neonGreen, fontSize: 14, fontWeight: FontWeight.bold),
                   textAlign: TextAlign.right,
                 ),
               ),

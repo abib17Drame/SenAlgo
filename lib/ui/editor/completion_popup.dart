@@ -56,7 +56,7 @@ class CompletionPopup extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: const BorderSide(color: SenAlgoTheme.border),
+            side: BorderSide(color: SenAlgoTheme.border),
           ),
           child: PageStorage(
             bucket: PageStorageBucket(),

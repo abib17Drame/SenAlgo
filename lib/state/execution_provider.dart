@@ -5,6 +5,7 @@ import '../core/lexer/lexer.dart';
 import '../core/parser/parser.dart';
 import '../core/analyzer/semantic_analyzer.dart';
 import '../core/interpreter/interpreter.dart';
+import '../core/trace/trace.dart';
 
 // Le signal d'arrêt est défini par l'interpréteur, qui est seul à le lever.
 // Il est ré-exporté ici pour que l'interface n'ait pas à importer le cœur.
@@ -101,6 +102,15 @@ class VariablesNotifier extends Notifier<Map<String, dynamic>> {
 
 final variablesProvider = NotifierProvider<VariablesNotifier, Map<String, dynamic>>(VariablesNotifier.new);
 
+/// Ce que le pas-à-pas vient de faire. Absent en exécution normale.
+class DerniereEtapeNotifier extends Notifier<Etape?> {
+  @override
+  Etape? build() => null;
+  void montrer(Etape? etape) => state = etape;
+}
+
+final derniereEtapeProvider = NotifierProvider<DerniereEtapeNotifier, Etape?>(DerniereEtapeNotifier.new);
+
 class SourceCodeNotifier extends Notifier<String> {
   @override
   String build() => r"""ALGORITHME MonAlgo
@@ -156,6 +166,7 @@ class Runner {
     if (ref.read(executionProvider).enCours) return;
     ref.read(consoleProvider.notifier).clear();
     ref.read(variablesProvider.notifier).setVariables({});
+    ref.read(derniereEtapeProvider.notifier).montrer(null);
     ref.read(executionProvider.notifier).setStatus(stepByStep ? ExecutionStatus.stepping : ExecutionStatus.running, line: null);
     
     try {
@@ -192,7 +203,16 @@ class Runner {
         ref.read(consoleProvider.notifier).addLine("\n");
       }
 
-      final interpreter = Interpreter(
+      final suivi = stepByStep ? Suivi() : null;
+      late final Interpreter interpreter;
+      void montrerEtape(int? ligne) {
+        if (suivi == null) return;
+        ref.read(derniereEtapeProvider.notifier)
+            .montrer(suivi.passer(interpreter.environment.getAllValues(), ligne));
+      }
+
+      interpreter = Interpreter(
+        observateur: suivi,
         onPrint: (msg) { ref.read(consoleProvider.notifier).addLine(msg); },
         onRead: () async {
           final completer = Completer<String>();
@@ -210,6 +230,7 @@ class Runner {
             final ancre = node.anchor ??
                 (node is ExpressionStmtNode ? node.expression.anchor : null);
             final line = ancre?.line;
+            montrerEtape(line);
             ref.read(executionProvider.notifier).setStatus(ExecutionStatus.stepping, line: line, explanation: explanation);
             final completer = Completer<void>();
             ref.read(stepCompleterProvider.notifier).setCompleter(completer);
@@ -220,6 +241,7 @@ class Runner {
       );
       ref.read(runningInterpreterProvider.notifier).setInterpreter(interpreter);
       await interpreter.interpret(program);
+      montrerEtape(null);
       ref.read(executionProvider.notifier).setStatus(ExecutionStatus.finished, line: null);
     } catch (e) {
       if (e.toString().contains(kStoppedByUserSignal)) {

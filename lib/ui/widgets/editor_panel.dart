@@ -69,7 +69,7 @@ class _EditorPanelState extends State<EditorPanel> {
               padding: const EdgeInsets.only(left: 16, right: 4),
               child: LayoutBuilder(builder: (context, constraints) => Row(children: [
                 if (constraints.maxWidth >= 220) ...[
-                const Icon(Icons.description_outlined, size: 18, color: SenAlgoTheme.neonCyan),
+                Icon(Icons.description_outlined, size: 18, color: SenAlgoTheme.neonCyan),
                 const SizedBox(width: 8),
                 ],
                 Expanded(child: ValueListenableBuilder<TextEditingValue>(
@@ -79,7 +79,7 @@ class _EditorPanelState extends State<EditorPanel> {
                     return Text(name == null ? 'Ton programme' : '$name.algo', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13));
                   },
                 )),
-                if (widget.readOnly) const Tooltip(
+                if (widget.readOnly) Tooltip(
                   message: 'Le code est verrouillé pendant l’exécution',
                   child: Icon(Icons.lock_outline_rounded, size: 18, color: SenAlgoTheme.neonCyan),
                 ),
@@ -134,7 +134,7 @@ class _EditorPanelState extends State<EditorPanel> {
                   cursorColor: SenAlgoTheme.neonGreen,
                   padding: const EdgeInsets.only(top: 8, right: 16, bottom: 24),
                   expands: true, wrap: widget.wrapLines,
-                  gutterStyle: GutterStyle(width: kIsWeb ? 70 : (mobile ? 42 : 54), margin: 8, textStyle: const TextStyle(color: SenAlgoTheme.muted)),
+                  gutterStyle: GutterStyle(width: kIsWeb ? 70 : (mobile ? 42 : 54), margin: 8, textStyle: TextStyle(color: SenAlgoTheme.muted)),
                   lineNumberBuilder: (line, style) => TextSpan(
                     text: widget.debugLine == line ? '▶$line' : '$line',
                     style: widget.debugLine == line ? (style ?? const TextStyle()).copyWith(

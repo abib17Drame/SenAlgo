@@ -23,7 +23,7 @@ class EmptyPanel extends StatelessWidget {
             const SizedBox(height: 18),
             Text(title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             const SizedBox(height: 8),
-            Text(description, textAlign: TextAlign.center, style: const TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.6)),
+            Text(description, textAlign: TextAlign.center, style: TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.6)),
           ]),
         )),
       ),

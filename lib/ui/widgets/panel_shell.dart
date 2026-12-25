@@ -35,7 +35,7 @@ class PanelShell extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: SenAlgoTheme.border)),
             ),
             child: Row(

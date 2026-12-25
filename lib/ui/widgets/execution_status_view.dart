@@ -25,7 +25,7 @@ class ExecutionStatusDot extends StatelessWidget {
       case ExecutionStatus.waitingForInput:
         return SenAlgoTheme.neonYellow;
       case ExecutionStatus.error:
-        return const Color(0xFFFF9B9B);
+        return SenAlgoTheme.error;
       case ExecutionStatus.finished:
         return SenAlgoTheme.neonCyan;
       case ExecutionStatus.stopped:

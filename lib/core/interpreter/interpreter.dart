@@ -1,6 +1,7 @@
 import '../ast/ast.dart';
 import '../lexer/token.dart';
 import 'environment.dart';
+import 'observateur.dart';
 import 'dart:math' as math;
 
 /// Signal levé lorsque l'utilisateur demande l'arrêt de l'exécution. Ce n'est
@@ -15,7 +16,10 @@ class Interpreter implements ASTVisitor<dynamic> {
   final Function(Map<String, dynamic>)? onVariableChanged;
   final Future<void> Function(ASTNode, String)? onStatement;
 
-  Interpreter({required this.onPrint, required this.onRead, this.onVariableChanged, this.onStatement});
+  /// Reçoit lectures, écritures et tours de boucle. Absent en exécution normale.
+  final Observateur? observateur;
+
+  Interpreter({required this.onPrint, required this.onRead, this.onVariableChanged, this.onStatement, this.observateur});
 
   /// Passe à vrai quand [demanderArret] est appelé. Vérifié avant chaque
   /// instruction : c'est ce qui permet d'interrompre une boucle infinie.
@@ -160,6 +164,7 @@ class Interpreter implements ASTVisitor<dynamic> {
     final index = _indice(await _evaluate(node.index), node.identifier, node.anchor?.line);
     if (index < array.lower || index > array.upper) throw "Index hors limites: $index (Taille: ${array.lower}..${array.upper})";
     final value = await _evaluate(node.value);
+    observateur?.ecriture(node.identifier, index, node.value, environment);
     array.values[index - array.lower] = _conformer(
       value,
       array.baseType,
@@ -208,6 +213,7 @@ class Interpreter implements ASTVisitor<dynamic> {
     if (array is! ArrayData) throw "'${node.name.lexeme}' n'est pas un tableau.";
     final index = _indice(await _evaluate(node.index), node.name.lexeme, node.name.line);
     if (index < array.lower || index > array.upper) throw "Index hors limites: $index (Taille: ${array.lower}..${array.upper})";
+    observateur?.lectureTableau(node.name.lexeme, index);
     return array.values[index - array.lower];
   }
 
@@ -222,6 +228,7 @@ class Interpreter implements ASTVisitor<dynamic> {
           "${node.anchor != null ? " (ligne ${node.anchor!.line})" : ""}.";
     }
     final conforme = _conformer(value, type, "'${node.identifier}'", node.anchor?.line);
+    observateur?.ecriture(node.identifier, null, node.value, environment);
     environment.assign(node.identifier, conforme);
     onVariableChanged?.call(environment.getAllValues());
     return conforme;
@@ -243,7 +250,10 @@ class Interpreter implements ASTVisitor<dynamic> {
 
   @override
   Future<dynamic> visitWhile(WhileNode node) async {
-    while (_condition(await _evaluate(node.condition), "d'un TANT QUE", node.anchor?.line)) { await _execute(node.body); }
+    while (_condition(await _evaluate(node.condition), "d'un TANT QUE", node.anchor?.line)) {
+      await _execute(node.body);
+      if (observateur != null) await observateur!.pause(node.anchor?.line);
+    }
     return null;
   }
 
@@ -265,16 +275,28 @@ class Interpreter implements ASTVisitor<dynamic> {
     for (var i = start; step > 0 ? i <= end : i >= end; i += step) {
       environment.assign(node.identifier, i);
       onVariableChanged?.call(environment.getAllValues());
+      observateur?.tour(node.identifier, i);
       await _execute(node.body);
+      if (observateur != null) await observateur!.pause(node.anchor?.line);
     }
+    observateur?.tour(node.identifier, null);
     return null;
   }
 
   @override
   Future<dynamic> visitRepeat(RepeatNode node) async {
-    do { await _execute(node.body); } while (!_condition(await _evaluate(node.condition), "d'un JUSQU'À", node.anchor?.line));
+    do {
+      await _execute(node.body);
+      if (observateur != null) await observateur!.pause(_ligneDe(node.condition));
+    } while (!_condition(await _evaluate(node.condition), "d'un JUSQU'À", node.anchor?.line));
     return null;
   }
+
+  static int? _ligneDe(ASTNode n) => switch (n) {
+        BinaryNode b => b.operator.line,
+        UnaryNode u => u.operator.line,
+        _ => n.anchor?.line,
+      };
 
   @override
   Future<dynamic> visitSelon(SelonNode node) async {
@@ -350,6 +372,7 @@ class Interpreter implements ASTVisitor<dynamic> {
                     "par exemple $varName[1]${node.anchor != null ? " (ligne ${node.anchor!.line})" : ""}.";
               }
               final castedValue = _cast(input, targetType, varName, node.anchor?.line);
+              observateur?.ecriture(varName, null, null, environment);
               environment.assign(varName, castedValue);
               onVariableChanged?.call(environment.getAllValues());
               return castedValue;
@@ -395,6 +418,7 @@ class Interpreter implements ASTVisitor<dynamic> {
         if (index < potentialArray.lower || index > potentialArray.upper) {
           throw "Index hors limites: $index (Tableau: ${potentialArray.lower}..${potentialArray.upper})";
         }
+        observateur?.lectureTableau(node.callee, index);
         return potentialArray.values[index - potentialArray.lower];
       }
     } catch (e) {
@@ -410,6 +434,7 @@ class Interpreter implements ASTVisitor<dynamic> {
 
   @override
   Future<dynamic> visitReturn(ReturnNode node) async {
+    if (observateur != null) await observateur!.pause(node.anchor?.line);
     final val = node.value != null ? await _evaluate(node.value!) : null;
     throw ReturnValue(val);
   }
@@ -514,7 +539,11 @@ class Interpreter implements ASTVisitor<dynamic> {
   /// un `SI compteur ALORS` qui est presque toujours un `SI compteur > 0 ALORS`
   /// mal écrit.
   bool _condition(dynamic valeur, String contexte, int? ligne) {
-    if (valeur is bool) return valeur;
+    if (valeur is bool) {
+      // « d'un SI », « d'un TANT QUE »... : les côtés d'un ET ou d'un OU sont ignorés.
+      if (contexte.startsWith("d'un")) observateur?.condition(valeur);
+      return valeur;
+    }
     final suffixe = ligne != null ? " (ligne $ligne)" : "";
     throw "La condition $contexte doit être vraie ou fausse, or elle vaut ${_natureDe(valeur)}$suffixe.";
   }
@@ -625,6 +654,7 @@ class Interpreter implements ASTVisitor<dynamic> {
       throw "Index hors limites: $i (Taille: ${tableau.lower}..${tableau.upper})";
     }
     final valeur = _cast(saisie, tableau.baseType, "$nom[$i]", ligne);
+    observateur?.ecriture(nom, i, null, environment);
     tableau.values[i - tableau.lower] = valeur;
     onVariableChanged?.call(environment.getAllValues());
     return valeur;
@@ -647,6 +677,7 @@ class Interpreter implements ASTVisitor<dynamic> {
   Future<void> _writeBackParam(ASTNode argumentNode, dynamic value) async {
     if (argumentNode is VariableNode) {
       final nom = argumentNode.name.lexeme;
+      observateur?.ecriture(nom, null, null, environment);
       environment.assign(
         nom,
         _conformer(value, environment.getType(nom), "'$nom'", argumentNode.name.line),
@@ -661,6 +692,7 @@ class Interpreter implements ASTVisitor<dynamic> {
           argumentNode.name.line,
         );
         if (index >= array.lower && index <= array.upper) {
+          observateur?.ecriture(argumentNode.name.lexeme, index, null, environment);
           array.values[index - array.lower] = _conformer(
             value,
             array.baseType,
@@ -740,6 +772,7 @@ abstract class SenAlgoCallable {
 /// Renvoie la valeur de retour (via ReturnValue), ou null.
 Future<dynamic> _callSubroutine({
   required Interpreter interpreter,
+  required String nom,
   required List<Parameter> parameters,
   required List<ASTNode> declarations,
   required BlockNode body,
@@ -789,8 +822,15 @@ Future<dynamic> _callSubroutine({
   }
 
   interpreter.environment = env;
+  final parametres = Map.of(env.values);
   for (var decl in declarations) {
     await interpreter._execute(decl);
+  }
+  final observateur = interpreter.observateur;
+  if (observateur != null) {
+    final premiere = body.statements.firstOrNull;
+    await observateur.entreeAppel(nom, parametres,
+        (premiere is ExpressionStmtNode ? premiere.expression : premiere)?.anchor?.line);
   }
 
   dynamic returnVal;
@@ -804,6 +844,9 @@ Future<dynamic> _callSubroutine({
       rethrow;
     }
   }
+
+  // Sépare la dernière instruction d'une procédure de ce qu'elle rapporte.
+  if (observateur != null && returnVal == null) await observateur.pause(null);
 
   // 2) Récupérer la valeur finale des paramètres résultat/donnée-résultat
   //    AVANT de quitter la portée de l'appel.
@@ -821,6 +864,7 @@ Future<dynamic> _callSubroutine({
   for (var entry in outputs) {
     await interpreter._writeBackParam(entry.key, entry.value);
   }
+  if (observateur != null) await observateur.sortieAppel(returnVal);
 
   return returnVal;
 }
@@ -835,6 +879,7 @@ class SenAlgoFunction implements SenAlgoCallable {
   Future<dynamic> call(Interpreter interpreter, List<ASTNode> argumentNodes) async {
     final valeur = await _callSubroutine(
       interpreter: interpreter,
+      nom: declaration.name,
       parameters: declaration.parameters,
       declarations: declaration.declarations,
       body: declaration.body,
@@ -860,6 +905,7 @@ class SenAlgoProcedure implements SenAlgoCallable {
   Future<dynamic> call(Interpreter interpreter, List<ASTNode> argumentNodes) async {
     await _callSubroutine(
       interpreter: interpreter,
+      nom: declaration.name,
       parameters: declaration.parameters,
       declarations: declaration.declarations,
       body: declaration.body,
