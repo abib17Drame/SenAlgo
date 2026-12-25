@@ -201,12 +201,15 @@ jobs:
           body: |
             ## Nouveautés
 
-            - Nouvelle interface bleu nuit et menthe sur ordinateur, tablette et mobile.
-            - Navigation adaptée, outils de fichier accessibles sur téléphone et aides de saisie.
-            - Réglages de taille du texte, annulation et rétablissement dans l’éditeur.
-            - Bibliothèque d’exemples avec recherche et aperçu avant chargement.
-            - Diagnostics détaillés et présentation de la traduction Python améliorée.
-            - Correction de `entier(x)` et de la traduction de `DIV` et `MOD` avec des nombres négatifs.
+            - **Apprendre** : 15 leçons animées en 3D, des variables à la récursivité, avec questions et exercices corrigés.
+            - **Tableaux animés** pendant le pas à pas, avec une vitesse réglable.
+            - **Partage par lien** : envoie ton programme, il s’ouvre dans le navigateur.
+            - **Mode clair** dans toute l’application.
+            - **Mise à jour automatique** : à partir de cette version, SenAlgo te propose les suivantes.
+            - Suggestions plus précises, qui ne cachent plus la ligne en cours.
+            - Numéros de ligne alignés, annulation et messages d’erreur corrigés.
+
+            Si tu as déjà SenAlgo, installe cette version par-dessus l’ancienne.
 
             ## Téléchargements
 

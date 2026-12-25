@@ -1,5 +1,5 @@
 /// Version de cette application. Un test vérifie qu'elle suit pubspec.yaml.
-const versionActuelle = '1.1.1';
+const versionActuelle = '1.2.0';
 
 /// Fichier d'une version publiée, avec son empreinte SHA-256.
 class PaquetPublie {
