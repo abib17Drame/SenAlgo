@@ -221,7 +221,7 @@ jobs:
 
             ### Installation
 
-            **Linux** : extraire l'archive puis lancer `./SenAlgo`.
+            **Linux** : extraire l'archive puis lancer `./senalgo`.
             Pour l'ajouter au menu des applications :
             `./packaging/install-desktop-entry.sh .`
 
