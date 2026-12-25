@@ -35,13 +35,14 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   flutter_riverpod: ^3.1.0
-  google_fonts: ^8.0.0
   flutter_highlight: ^0.7.0
   highlight: ^0.7.0
   riverpod_annotation: ^4.0.0
   flutter_code_editor: ^0.3.5
   file_picker: ^11.0.2
   shared_preferences: ^2.5.5
+  # Contrôle de l'empreinte des mises à jour téléchargées.
+  crypto: ^3.0.7
 
 dev_dependencies:
   flutter_test:
@@ -96,6 +97,22 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/icon_256.png
+    - assets/fonts/FiraCode-OFL.txt
+    - assets/fonts/Inter-OFL.txt
+  # Polices embarquées : l'application s'affiche pareil sans Internet.
+  fonts:
+    - family: FiraCode
+      fonts:
+        - asset: assets/fonts/FiraCode-Regular.ttf
+        - asset: assets/fonts/FiraCode-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

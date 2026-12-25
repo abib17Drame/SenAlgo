@@ -69,3 +69,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider, pour transmettre l'APK d'une mise à jour à l'installeur.
+    implementation("androidx.core:core:1.13.1")
+}

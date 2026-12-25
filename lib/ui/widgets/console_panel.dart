@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../state/execution_provider.dart';
 import '../theme.dart';
@@ -31,15 +30,45 @@ class ConsolePanel extends ConsumerStatefulWidget {
 
 class _ConsolePanelState extends ConsumerState<ConsolePanel> {
   final TextEditingController _saisieController = TextEditingController();
+  final ScrollController _defilement = ScrollController();
+  final FocusNode _focusSaisie = FocusNode();
+  bool _saisieVide = false;
 
   @override
   void dispose() {
     _saisieController.dispose();
+    _defilement.dispose();
+    _focusSaisie.dispose();
     super.dispose();
   }
 
+  /// Suit la sortie, sauf si l'utilisateur est remonté pour relire.
+  void _suivreLaSortie({bool force = false}) {
+    if (_defilement.hasClients && !force) {
+      final position = _defilement.position;
+      if (position.maxScrollExtent - position.pixels > 48) return;
+    }
+    _allerEnBas(3);
+  }
+
+  /// La hauteur de la liste est estimée : quelques images suffisent à
+  /// atteindre la vraie fin.
+  void _allerEnBas(int essais) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_defilement.hasClients) return;
+      final position = _defilement.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _defilement.jumpTo(position.maxScrollExtent);
+      if (essais > 1) _allerEnBas(essais - 1);
+    });
+  }
+
   void _valider(String valeur) {
-    if (valeur.isEmpty) return;
+    if (valeur.isEmpty) {
+      setState(() => _saisieVide = true);
+      _focusSaisie.requestFocus();
+      return;
+    }
     final completer = ref.read(inputCompleterProvider);
     if (completer == null) return;
     ref.read(consoleProvider.notifier).addLine("> $valeur\n");
@@ -82,6 +111,12 @@ class _ConsolePanelState extends ConsumerState<ConsolePanel> {
   Widget build(BuildContext context) {
     final consoleState = ref.watch(consoleProvider);
     final executionState = ref.watch(executionProvider);
+    ref.listen(consoleProvider, (_, _) => _suivreLaSortie());
+    ref.listen(executionProvider.select((e) => e.status), (_, statut) {
+      if (statut != ExecutionStatus.waitingForInput) return;
+      setState(() => _saisieVide = false);
+      _suivreLaSortie(force: true);
+    });
 
     return PanelShell(
       title: 'Console',
@@ -112,14 +147,15 @@ class _ConsolePanelState extends ConsumerState<ConsolePanel> {
           Expanded(
             child: consoleState.texte.isEmpty ? const EmptyPanel(
               icon: Icons.terminal_rounded, title: 'Place au résultat',
-              description: 'Exécutez votre programme : ses messages et ses résultats apparaîtront ici.',
+              description: 'Exécute ton programme : ses messages et ses résultats apparaîtront ici.',
             ) : SelectionArea(
               child: ListView.builder(
+                controller: _defilement,
                 padding: const EdgeInsets.all(16),
                 itemCount: consoleState.lines.length,
                 itemBuilder: (context, index) => Text(
                   consoleState.lines[index],
-                  style: GoogleFonts.firaCode(color: SenAlgoTheme.ink, fontSize: 14, height: 1.6),
+                  style: SenAlgoTheme.code(color: SenAlgoTheme.ink, height: 1.6),
                 ),
               ),
             ),
@@ -144,13 +180,19 @@ class _ConsolePanelState extends ConsumerState<ConsolePanel> {
             child: TextField(
               controller: _saisieController,
               autofocus: true,
-              style: GoogleFonts.firaCode(color: SenAlgoTheme.ink, fontSize: 14, height: 1.6),
-              decoration: const InputDecoration(
+              focusNode: _focusSaisie,
+              style: SenAlgoTheme.code(color: SenAlgoTheme.ink, height: 1.6),
+              onChanged: (_) {
+                if (_saisieVide) setState(() => _saisieVide = false);
+              },
+              decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
                 filled: false,
-                hintText: "Votre valeur…",
-                hintStyle: TextStyle(color: Colors.grey, fontSize: 13),
+                hintText: "Ta valeur…",
+                hintStyle: const TextStyle(color: SenAlgoTheme.muted, fontSize: 13),
+                errorText: _saisieVide ? 'Écris une valeur avant de valider.' : null,
+                errorStyle: const TextStyle(color: SenAlgoTheme.error, fontSize: 12),
               ),
               textInputAction: TextInputAction.send,
               onSubmitted: _valider,

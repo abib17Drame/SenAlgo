@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import 'animated_variable_row.dart';
 import 'panel_shell.dart';
 import 'empty_panel.dart';
@@ -19,8 +20,8 @@ class VariablesPanel extends StatelessWidget {
       actions: [Padding(padding: const EdgeInsets.all(12), child: Text('${variables.length}', style: const TextStyle(fontSize: 12)))],
       icon: Icons.memory,
       child: variables.isEmpty ? const EmptyPanel(
-        icon: Icons.data_object_rounded, title: 'Vos variables, en direct',
-        description: 'Lancez un programme ou avancez pas à pas pour suivre les valeurs ici.',
+        icon: Icons.data_object_rounded, title: 'Tes variables, en direct',
+        description: 'Lance un programme ou avance pas à pas pour suivre les valeurs ici.',
       ) : Column(
         children: [
           const Padding(
@@ -33,18 +34,18 @@ class VariablesPanel extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    'NOM',
+                    'Nom',
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
                 SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'VALEUR',
+                    'Valeur',
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],

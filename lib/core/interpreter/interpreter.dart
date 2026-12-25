@@ -262,10 +262,10 @@ class Interpreter implements ASTVisitor<dynamic> {
       throw "Le pas d'un POUR ne peut pas être nul${ligne != null ? " (ligne $ligne)" : ""}.";
     }
     environment.define(node.identifier, start, "entier");
-    if (step > 0) {
-      for (var i = start; i <= end; i += step) { environment.assign(node.identifier, i); await _execute(node.body); }
-    } else {
-      for (var i = start; i >= end; i += step) { environment.assign(node.identifier, i); await _execute(node.body); }
+    for (var i = start; step > 0 ? i <= end : i >= end; i += step) {
+      environment.assign(node.identifier, i);
+      onVariableChanged?.call(environment.getAllValues());
+      await _execute(node.body);
     }
     return null;
   }
@@ -346,7 +346,7 @@ class Interpreter implements ASTVisitor<dynamic> {
                     "${node.anchor != null ? " (ligne ${node.anchor!.line})" : ""}.";
               }
               if (_typeCanonique(targetType) == 'tableau') {
-                throw "'$varName' est un tableau : indiquez la case à remplir, "
+                throw "'$varName' est un tableau : indique la case à remplir, "
                     "par exemple $varName[1]${node.anchor != null ? " (ligne ${node.anchor!.line})" : ""}.";
               }
               final castedValue = _cast(input, targetType, varName, node.anchor?.line);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/update/release_info.dart';
 import '../../state/execution_provider.dart';
 import '../theme.dart';
 
@@ -22,6 +23,9 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onRun;
   final VoidCallback? onShowHelp;
 
+  /// Absent sur le Web, où l'application est toujours à jour.
+  final VoidCallback? onCheckUpdate;
+
   const AppToolbar({
     super.key, required this.isMobile, required this.isCompact,
     required this.executionState, required this.autoPlayEnabled,
@@ -30,7 +34,7 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
     required this.onClearCode, required this.onShowPython,
     required this.onStop, required this.onStep,
     required this.onToggleAutoPlay, required this.onRunStepByStep,
-    required this.onRun, this.onShowHelp,
+    required this.onRun, this.onShowHelp, this.onCheckUpdate,
   });
 
   @override
@@ -48,29 +52,21 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Votre espace de travail', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            Text('Ton espace de travail', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             const Text('Les outils pour écrire, enregistrer et apprendre.', style: TextStyle(color: SenAlgoTheme.muted)),
             const SizedBox(height: 20),
             _tool(sheetContext, Icons.note_add_outlined, 'Nouveau fichier', 'Partir d’un programme modèle', onNewFile),
-            _tool(sheetContext, Icons.folder_open_outlined, 'Ouvrir un fichier .algo', 'Retrouver un programme sur votre appareil', onOpenFile),
-            _tool(sheetContext, Icons.save_outlined, 'Sauvegarder', 'Exporter votre programme en fichier .algo', onSaveFile),
+            _tool(sheetContext, Icons.folder_open_outlined, 'Ouvrir un fichier .algo', 'Retrouver un programme sur ton appareil', onOpenFile),
+            _tool(sheetContext, Icons.save_outlined, 'Sauvegarder', 'Exporter ton programme en fichier .algo', onSaveFile),
             const Divider(height: 24),
             _tool(sheetContext, Icons.code_rounded, 'Traduire en Python', 'Voir et copier le programme traduit', onShowPython),
             if (onShowHelp != null)
               _tool(sheetContext, Icons.school_outlined, 'Guide du langage', 'Syntaxe, saisie et raccourcis', onShowHelp!),
+            if (onCheckUpdate != null)
+              _tool(sheetContext, Icons.system_update_alt_rounded, 'Rechercher une mise à jour', 'Version installée : $versionActuelle', onCheckUpdate!),
             const Divider(height: 24),
-            _tool(sheetContext, Icons.delete_sweep_outlined, 'Effacer le code', 'Vider l’éditeur', () async {
-              final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-                title: const Text('Effacer le programme ?'),
-                content: const Text('Le contenu de l’éditeur sera supprimé. Pensez à sauvegarder votre fichier.'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Annuler')),
-                  TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Effacer')),
-                ],
-              ));
-              if (confirmed == true) onClearCode();
-            }, destructive: true),
+            _tool(sheetContext, Icons.delete_sweep_outlined, 'Effacer le code', 'Vider l’éditeur, avec retour possible', onClearCode, destructive: true),
           ],
         ),
       ),
@@ -115,7 +111,7 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('SenAlgo', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-              if (!isCompact) const Text('L’algorithmique prend vie.', style: TextStyle(fontSize: 10, color: SenAlgoTheme.muted)),
+              if (!isCompact) const Text('L’algorithmique prend vie.', style: TextStyle(fontSize: 12, color: SenAlgoTheme.muted)),
             ],
           )),
         ],
@@ -143,7 +139,7 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _executionControls(BuildContext context) {
     final status = executionState.status;
-    final active = status == ExecutionStatus.running || status == ExecutionStatus.stepping || status == ExecutionStatus.waitingForInput;
+    final active = executionState.enCours;
     final stepping = status == ExecutionStatus.stepping || status == ExecutionStatus.waitingForInput;
     final waiting = status == ExecutionStatus.waitingForInput;
     Widget command(Widget button) => isMobile ? Expanded(child: button) : button;
@@ -151,8 +147,8 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
       if (active) ...[
         command(OutlinedButton.icon(
           onPressed: onStop, icon: const Icon(Icons.stop_rounded, size: 19),
-          label: Text(isMobile ? 'Arrêter' : 'ARRÊTER', maxLines: 1, overflow: TextOverflow.ellipsis),
-          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF9B9B), padding: EdgeInsets.symmetric(horizontal: isMobile && isCompact ? 8 : 12)),
+          label: const Text('Arrêter', maxLines: 1, overflow: TextOverflow.ellipsis),
+          style: OutlinedButton.styleFrom(foregroundColor: SenAlgoTheme.error, padding: EdgeInsets.symmetric(horizontal: isMobile && isCompact ? 8 : 12)),
         )),
         const SizedBox(width: 8),
       ],
@@ -160,14 +156,14 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
         command(OutlinedButton.icon(
           onPressed: waiting ? null : onToggleAutoPlay,
           icon: Icon(autoPlayEnabled ? Icons.pause_rounded : Icons.slow_motion_video_rounded, size: 18),
-          label: Text(isMobile ? (autoPlayEnabled ? 'Pause' : 'Auto') : 'AUTO'),
+          label: Text(autoPlayEnabled ? 'Pause' : 'Auto'),
           style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), backgroundColor: autoPlayEnabled ? SenAlgoTheme.neonYellow.withValues(alpha: 0.12) : null),
         )),
         const SizedBox(width: 8),
         command(ElevatedButton.icon(
           onPressed: waiting ? null : onStep,
           icon: const Icon(Icons.skip_next_rounded, size: 19),
-          label: Text(isMobile ? 'Suivant' : 'SUIVANT', maxLines: 1, overflow: TextOverflow.ellipsis),
+          label: const Text('Suivant', maxLines: 1, overflow: TextOverflow.ellipsis),
           style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: isMobile && isCompact ? 8 : 12)),
         )),
       ] else ...[
@@ -176,7 +172,7 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
           command(OutlinedButton.icon(
             onPressed: active ? null : onRunStepByStep,
             icon: const Icon(Icons.account_tree_outlined, size: 18),
-            label: Text(isMobile ? 'Pas à pas' : 'PAS À PAS'),
+            label: const Text('Pas à pas'),
             style: OutlinedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: isMobile && isCompact ? 8 : 12)),
           )),
           const SizedBox(width: 8),
@@ -184,7 +180,7 @@ class AppToolbar extends StatelessWidget implements PreferredSizeWidget {
         command(ElevatedButton.icon(
           onPressed: active ? null : onRun,
           icon: const Icon(Icons.play_arrow_rounded, size: 20),
-          label: Text(active && isMobile ? 'En cours' : (isMobile ? 'Exécuter' : 'EXÉCUTER')),
+          label: Text(active && isMobile ? 'En cours' : 'Exécuter'),
           style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14)),
         )),
       ],

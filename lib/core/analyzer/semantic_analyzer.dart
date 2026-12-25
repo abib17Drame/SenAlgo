@@ -709,7 +709,7 @@ class SemanticAnalyzer implements ASTVisitor<TypeSenAlgo> {
           _erreur("'$cible' est une constante : elle ne peut pas être saisie au clavier.", node.anchor);
         } else if (type.estTableau) {
           _erreur(
-            "'$cible' est un tableau : indiquez la case à remplir, par exemple $cible[1].",
+            "'$cible' est un tableau : indique la case à remplir, par exemple $cible[1].",
             node.anchor,
           );
         }

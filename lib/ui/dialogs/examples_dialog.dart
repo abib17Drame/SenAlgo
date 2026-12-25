@@ -33,7 +33,7 @@ class _ExamplesLibraryState extends State<_ExamplesLibrary> {
             IconButton(tooltip: 'Fermer les exemples', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
           ]),
           const SizedBox(height: 4),
-          Text(_selected == null ? '${kExamplePrograms.length} programmes à explorer, comprendre et modifier.' : 'Explorez le code avant de le charger dans l’éditeur.', style: const TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.5)),
+          Text(_selected == null ? '${kExamplePrograms.length} programmes à explorer, comprendre et modifier.' : 'Explore le code avant de le charger dans l’éditeur.', style: const TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.5)),
           const SizedBox(height: 16),
           if (_selected == null) ...[
             TextField(onChanged: (value) => setState(() => _query = value), decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Rechercher un exemple')),
@@ -60,7 +60,7 @@ class _ExamplesLibraryState extends State<_ExamplesLibrary> {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: SenAlgoTheme.darkBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: SenAlgoTheme.border)),
-              child: SingleChildScrollView(child: SelectableText(_selected!.code, style: const TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.65, color: SenAlgoTheme.ink))),
+              child: SingleChildScrollView(child: SelectableText(_selected!.code, style: SenAlgoTheme.code(fontSize: 13, height: 1.65, color: SenAlgoTheme.ink))),
             )),
             const SizedBox(height: 12),
             const Text('Le chargement remplace le programme dans l’éditeur.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12)),

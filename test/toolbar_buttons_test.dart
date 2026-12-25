@@ -37,10 +37,10 @@ Future<void> _afficherBarre(WidgetTester tester, ExecutionStatus statut) async {
 void main() {
   testWidgets("au repos, aucune commande d'exécution en cours n'est visible", (tester) async {
     await _afficherBarre(tester, ExecutionStatus.idle);
-    expect(find.text('ARRÊTER'), findsNothing);
-    expect(find.text('SUIVANT'), findsNothing);
-    expect(find.text('AUTO'), findsNothing);
-    expect(find.text('PAS À PAS'), findsOneWidget);
+    expect(find.text('Arrêter'), findsNothing);
+    expect(find.text('Suivant'), findsNothing);
+    expect(find.text('Auto'), findsNothing);
+    expect(find.text('Pas à pas'), findsOneWidget);
   });
 
   testWidgets('pendant une exécution normale, seul ARRÊTER apparaît', (tester) async {
@@ -48,37 +48,37 @@ void main() {
 
     // Le point de la correction : « Suivant » et « Auto » ne pilotent que le
     // pas-à-pas. Les afficher ici donnerait des boutons actifs sans effet.
-    expect(find.text('ARRÊTER'), findsOneWidget);
-    expect(find.text('SUIVANT'), findsNothing);
-    expect(find.text('AUTO'), findsNothing);
-    expect(find.text('PAS À PAS'), findsOneWidget);
+    expect(find.text('Arrêter'), findsOneWidget);
+    expect(find.text('Suivant'), findsNothing);
+    expect(find.text('Auto'), findsNothing);
+    expect(find.text('Pas à pas'), findsOneWidget);
   });
 
   testWidgets('en pas-à-pas, les trois commandes sont là', (tester) async {
     await _afficherBarre(tester, ExecutionStatus.stepping);
-    expect(find.text('ARRÊTER'), findsOneWidget);
-    expect(find.text('SUIVANT'), findsOneWidget);
-    expect(find.text('AUTO'), findsOneWidget);
-    expect(find.text('PAS À PAS'), findsNothing);
+    expect(find.text('Arrêter'), findsOneWidget);
+    expect(find.text('Suivant'), findsOneWidget);
+    expect(find.text('Auto'), findsOneWidget);
+    expect(find.text('Pas à pas'), findsNothing);
   });
 
   testWidgets("en attente de saisie, on peut arrêter mais pas avancer", (tester) async {
     await _afficherBarre(tester, ExecutionStatus.waitingForInput);
-    expect(find.text('ARRÊTER'), findsOneWidget);
-    expect(find.text('SUIVANT'), findsOneWidget);
+    expect(find.text('Arrêter'), findsOneWidget);
+    expect(find.text('Suivant'), findsOneWidget);
 
     // Avancer n'aurait pas de sens tant que la valeur n'est pas saisie.
     final suivant = tester.widget<ElevatedButton>(
-      find.ancestor(of: find.text('SUIVANT'), matching: find.byType(ElevatedButton)),
+      find.ancestor(of: find.text('Suivant'), matching: find.byType(ElevatedButton)),
     );
     expect(suivant.onPressed, isNull);
   });
 
   testWidgets('après la fin, la barre revient à son état de repos', (tester) async {
     await _afficherBarre(tester, ExecutionStatus.finished);
-    expect(find.text('ARRÊTER'), findsNothing);
-    expect(find.text('SUIVANT'), findsNothing);
-    expect(find.text('PAS À PAS'), findsOneWidget);
+    expect(find.text('Arrêter'), findsNothing);
+    expect(find.text('Suivant'), findsNothing);
+    expect(find.text('Pas à pas'), findsOneWidget);
   });
 
   testWidgets('le bouton ARRÊTER déclenche bien son action', (tester) async {
@@ -110,7 +110,7 @@ void main() {
     ));
     await tester.pump();
 
-    await tester.tap(find.text('ARRÊTER'));
+    await tester.tap(find.text('Arrêter'));
     expect(arrets, 1);
   });
 }

@@ -29,6 +29,7 @@ class PanelShell extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: SenAlgoTheme.border),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -50,13 +51,17 @@ class PanelShell extends StatelessWidget {
                 ),
                 if (actions.isNotEmpty) ...[
                   const SizedBox(width: 8),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      reverse: true,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: actions,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      heightFactor: 1,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        reverse: true,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: actions,
+                        ),
                       ),
                     ),
                   ),

@@ -2,10 +2,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
+// ignore_for_file: implementation_imports
+import 'package:flutter_code_editor/src/code_field/actions/enter_key.dart';
+import 'package:flutter_code_editor/src/code_field/actions/tab.dart';
 import '../../state/execution_provider.dart';
 import '../../state/diagnostics_provider.dart';
+import '../../state/update_provider.dart';
+import '../widgets/update_banner.dart';
 import '../theme.dart';
 import '../editor_highlight.dart';
+import '../editor/code_history.dart';
+import '../editor/code_lines.dart';
+import '../editor/senalgo_analyzer.dart';
 import '../editor/senalgo_enter_modifier.dart';
 import '../widgets/resizable_split_view.dart';
 import '../widgets/execution_status_view.dart';
@@ -28,7 +36,11 @@ class MainScreen extends ConsumerStatefulWidget {
 }
 
 class _MainScreenState extends ConsumerState<MainScreen> {
-  late CodeController _codeController;
+  late SenAlgoCodeController _codeController;
+  final _focusEditeur = FocusNode();
+
+  /// Dernier texte vu, pour ignorer les simples déplacements du curseur.
+  late String _dernierTexte;
   bool _showVariables = true;
   bool _autoPlayEnabled = false;
 
@@ -39,20 +51,6 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   
   Timer? _diagnosticsTimer;
 
-  /// Toutes les casses des mots-clés du langage (calculé une seule fois),
-  /// base de la liste d'autocomplétion à laquelle s'ajoutent les symboles
-  /// déclarés par l'utilisateur.
-  final Set<String> _keywordVariations = {};
-
-  final List<String> _keywords = [
-    'ALGORITHME', 'VARIABLES', 'VAR', 'CONSTANTES', 'DEBUT', 'FIN', 'SI', 'ALORS', 'SINON', 'SINONSI',
-    'FINSI', 'TANT QUE', 'FINTANT QUE', 'FAIRE', 'POUR', 'FINPOUR', 'ALLANT', 'DE', 'A',
-    'REPETER', 'JUSQU\'À', 'SELON', 'FINSELON',
-    'FONCTION', 'PROCEDURE', 'RETOURNER', 'DONNÉE', 'RÉSULTAT', 'DONNÉE-RÉSULTAT',
-    'VRAI', 'FAUX', 'ET', 'OU', 'NON',
-    'afficher', 'saisir', 'ecrire', 'ecrireln', 'lire', 'entier', 'réel', 'booléen', 'chaîne', 'abs', 'racine'
-  ];
-
   /// Programme affiché au démarrage, avant toute reprise ou saisie. Sert de
   /// témoin pour savoir si l'utilisateur a déjà touché à l'éditeur.
   late final String _programmeInitial;
@@ -61,90 +59,64 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   void initState() {
     super.initState();
     _programmeInitial = ref.read(sourceCodeProvider);
-    _codeController = CodeController(
+    _codeController = SenAlgoCodeController(
       text: _programmeInitial,
       language: SenAlgoMode.grammaire,
+      analyzer: const SenAlgoAnalyzer(),
       modifiers: [
         const SenAlgoEnterModifier(),
         ...CodeController.defaultCodeModifiers.where((m) => m.char != '\n'),
       ],
     );
+    _dernierTexte = _codeController.fullText;
+    // Crée l'historique avant la première frappe, sinon elle n'est pas annulable.
+    _codeController.historyController;
 
-    // FIX FLUTTER_CODE_EDITOR BUGS (Cursor placement on Enter & Ghost Popups on Tab)
-    try {
-      final enterIntentType = _codeController.actions.keys.firstWhere((k) => k.toString() == 'EnterKeyIntent');
-      _codeController.actions[enterIntentType] = CallbackAction<Intent>(
-        onInvoke: (intent) {
-          if (_completionApplicable()) {
-            _codeController.insertSelectedWord();
-            return null;
-          }
-          final sel = _codeController.selection;
-          final text = _codeController.text;
-          if (!sel.isValid) return null;
-          
-          // Le raccourci doit produire l'indentation et son curseur ensemble,
-          // sans dépendre de la détection d'insertion du package sur le Web.
-          final newValue = const SenAlgoEnterModifier().updateString(
-            text, sel, _codeController.params,
-          );
-          if (newValue != null) _codeController.value = newValue;
+    _codeController.actions[UndoTextIntent] =
+        CallbackAction<UndoTextIntent>(onInvoke: (_) => _codeController.undoEdit());
+    _codeController.actions[RedoTextIntent] =
+        CallbackAction<RedoTextIntent>(onInvoke: (_) => _codeController.redoEdit());
+
+    // Entrée et Tab ne complètent un mot que si c'est sans risque.
+    _codeController.actions[EnterKeyIntent] = CallbackAction<Intent>(
+      onInvoke: (_) {
+        if (_codeController.completionApplicable) {
+          _codeController.insertSelectedWord();
           return null;
-        },
-      );
+        }
+        final sel = _codeController.selection;
+        if (!sel.isValid) return null;
 
-      final tabIntentType = _codeController.actions.keys.firstWhere((k) => k.toString() == 'TabKeyIntent');
-      _codeController.actions[tabIntentType] = CallbackAction<Intent>(
-        onInvoke: (intent) {
-          if (_completionApplicable()) {
-            _codeController.insertSelectedWord();
-            return null;
-          }
+        // Le raccourci doit produire l'indentation et son curseur ensemble,
+        // sans dépendre de la détection d'insertion du package sur le Web.
+        final newValue = const SenAlgoEnterModifier().updateString(
+          _codeController.text, sel, _codeController.params,
+        );
+        if (newValue != null) _codeController.value = newValue;
+        return null;
+      },
+    );
+    _codeController.actions[TabKeyIntent] = CallbackAction<Intent>(
+      onInvoke: (_) {
+        if (_codeController.completionApplicable) {
+          _codeController.insertSelectedWord();
+        } else {
           _codeController.insertStr('  ');
-          return null;
-        },
-      );
-    } catch (e) {
-      debugPrint("Action override failed: $e");
-    }
-    
-    for (final kw in _keywords) {
-      final w = kw.trim();
-      if (w.isEmpty) continue;
-      _keywordVariations.add(w.toLowerCase());
-      _keywordVariations.add(w.toUpperCase());
-      _keywordVariations.add(w.substring(0, 1).toUpperCase() + w.substring(1).toLowerCase());
-    }
-    _refreshAutocompleteWords();
+        }
+        return null;
+      },
+    );
 
     _codeController.addListener(() {
-      ref.read(sourceCodeProvider.notifier).setCode(_codeController.text);
+      // `fullText` partout : `text` omet les blocs repliés.
+      if (_codeController.fullText == _dernierTexte) return;
+      _dernierTexte = _codeController.fullText;
+      ref.read(sourceCodeProvider.notifier).setCode(_dernierTexte);
       _scheduleDiagnostics();
     });
     _scheduleDiagnostics();
     _reprendreProgramme();
-  }
-
-  /// Une complétion peut-elle s'appliquer sans risque ?
-  ///
-  /// `insertSelectedWord` remplace tout le mot sous le curseur par la
-  /// suggestion retenue. Or le popup garde ses suggestions après avoir été
-  /// masqué, et `shouldShow` est un drapeau séparé : validé au mauvais moment,
-  /// il écrasait un mot du programme par un autre sans rapport. On exige donc
-  /// que la suggestion prolonge vraiment ce qui vient d'être tapé.
-  bool _completionApplicable() {
-    if (!_codeController.popupController.shouldShow) return false;
-    final mot = _codeController.value.wordAtCursor;
-    if (mot == null || mot.isEmpty) return false;
-    final String suggestion;
-    try {
-      suggestion = _codeController.popupController.getSelectedWord();
-    } catch (_) {
-      // Liste jamais remplie ou index hors bornes : rien à insérer.
-      return false;
-    }
-    return suggestion.isNotEmpty &&
-        suggestion.toLowerCase().startsWith(mot.toLowerCase());
+    ref.read(miseAJourProvider.notifier).chercherEnSilence();
   }
 
   /// Recharge le programme de la session précédente, s'il y en a un.
@@ -155,41 +127,44 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   Future<void> _reprendreProgramme() async {
     final source = await AutoSaveService.reprendre();
     if (source == null || !mounted) return;
-    if (_codeController.text != _programmeInitial) return;
-    // `fullText` et non `text` : le second traite l'affectation comme une
-    // frappe et diffe l'ancien texte avec le nouveau, ce qui rendait un
-    // fragment au lieu du programme.
-    _codeController.fullText = source;
+    if (_codeController.fullText != _programmeInitial) return;
+    _codeController.replaceProgram(source);
+    // Annuler ne doit pas ramener le programme d'exemple.
+    _codeController.historyController.deleteHistory();
   }
 
-  /// Analyse (approximative, par expressions régulières) le texte du
-  /// programme pour en extraire les noms de variables, constantes, fonctions
-  /// et procédures déclarés par l'utilisateur, afin que l'autocomplétion les
-  /// propose au même titre que les mots-clés du langage.
-  Set<String> _extractUserSymbols(String source) {
-    final symbols = <String>{};
-    for (final m in RegExp(r'(?:fonction|procedure|procédure)\s+([a-zA-Zà-ÿÀ-ß_][a-zA-Zà-ÿÀ-ß0-9_]*)', caseSensitive: false).allMatches(source)) {
-      symbols.add(m.group(1)!);
-    }
-    for (final line in source.split('\n')) {
-      final declMatch = RegExp(r'^\s*([a-zA-Zà-ÿÀ-ß_][a-zA-Zà-ÿÀ-ß0-9_,\s]*)\s*:\s*[a-zA-Zà-ÿÀ-ß]').firstMatch(line);
-      if (declMatch == null) continue;
-      for (final n in declMatch.group(1)!.split(',')) {
-        final name = n.trim();
-        if (name.isEmpty) continue;
-        if (_keywords.any((k) => k.toLowerCase() == name.toLowerCase())) continue;
-        symbols.add(name);
-      }
-    }
-    return symbols;
+  /// Remplace le programme en laissant une chance de revenir en arrière.
+  void _remplacerProgramme(String source, String message) {
+    if (ref.read(executionProvider).enCours) _arreter();
+    final ancien = _codeController.fullText;
+    _codeController.replaceProgram(source);
+    setState(() => _selectedTabIndex = 0);
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text(message),
+      duration: const Duration(seconds: 8),
+      persist: false,
+      action: ancien.trim().isEmpty || ancien == source
+          ? null
+          : SnackBarAction(
+              label: 'Annuler',
+              textColor: SenAlgoTheme.neonGreen,
+              onPressed: () {
+                if (mounted) _codeController.replaceProgram(ancien);
+              },
+            ),
+    ));
   }
 
-  /// Reconstruit la liste de complétion : mots-clés du langage + noms
-  /// déclarés par l'utilisateur dans le programme en cours d'édition.
-  void _refreshAutocompleteWords() {
-    _codeController.autocompleter.setCustomWords(
-      {..._keywordVariations, ..._extractUserSymbols(_codeController.text)}.toList(),
-    );
+  void _arreter() {
+    setState(() => _autoPlayEnabled = false);
+    // Débloque le pas-à-pas ou l'attente de saisie...
+    for (final attente in [ref.read(stepCompleterProvider), ref.read(inputCompleterProvider)]) {
+      if (attente != null && !attente.isCompleted) attente.completeError(kStoppedByUserSignal);
+    }
+    // ...et prévient l'interpréteur, seul moyen d'arrêter une exécution
+    // normale, qui ne s'interrompt sur rien.
+    ref.read(runningInterpreterProvider)?.demanderArret();
   }
 
   @override
@@ -197,6 +172,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     _autoPlayEnabled = false;
     _diagnosticsTimer?.cancel();
     _codeController.dispose();
+    _focusEditeur.dispose();
     super.dispose();
   }
 
@@ -237,10 +213,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 
   void _runDiagnostics() {
     if (!mounted) return;
-    // Profite du même déclenchement différé que l'analyse pour ne pas
-    // ré-extraire les symboles à chaque frappe.
-    _refreshAutocompleteWords();
-    ref.read(diagnosticsProvider.notifier).analyser(_codeController.text);
+    ref.read(diagnosticsProvider.notifier).analyser(_codeController.fullText);
     // La barre du bas rend compte d'un programme qui vient de tourner. Le
     // texte a changé depuis : son verdict porte sur des lignes qui n'existent
     // plus sous cette forme, et le numéro qu'il cite désigne autre chose.
@@ -253,37 +226,32 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     }
     // Même logique pour la sauvegarde automatique : écrire à chaque touche
     // serait inutile, 400 ms après la dernière frappe suffit largement.
-    AutoSaveService.enregistrer(_codeController.text);
+    AutoSaveService.enregistrer(_codeController.fullText);
   }
 
-  /// Place le curseur au début de la ligne signalée par les diagnostics,
-  /// pour permettre de sauter directement à l'erreur.
-  void _jumpToDiagnosticLine() {
-    final ligne = ref.read(diagnosticsProvider).ligneAAtteindre;
+  /// Place le curseur au début de [ligne] et rend la main à l'éditeur.
+  void _allerALaLigne(int? ligne) {
     if (ligne == null) return;
-    final lines = _codeController.text.split('\n');
-    final targetLine = (ligne - 1).clamp(0, lines.length - 1);
-    int offset = 0;
-    for (int i = 0; i < targetLine; i++) {
-      offset += lines[i].length + 1;
-    }
+    setState(() => _selectedTabIndex = 0);
+    final offset = offsetOfLine(_codeController, ligne);
     _codeController.selection = TextSelection.collapsed(offset: offset);
+    _focusEditeur.requestFocus();
   }
 
   /// Badge d'état, cf. [DiagnosticsBadge].
   Widget _buildDiagnosticsBadge() {
     final diagnostics = ref.watch(diagnosticsProvider);
     return DiagnosticsBadge(
-      error: diagnostics.error,
+      error: diagnostics.errorSansLigne,
       errorLine: diagnostics.errorLine,
       warnings: diagnostics.warnings,
-      onTap: _showDiagnostics,
+      onTap: () => _allerALaLigne(ref.read(diagnosticsProvider).ligneAAtteindre),
+      onVoirTout: _showDiagnostics,
     );
   }
 
   void _showDiagnostics() {
     final diagnostics = ref.read(diagnosticsProvider);
-    _jumpToDiagnosticLine();
     FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet<void>(
       context: context,
@@ -300,36 +268,34 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               IconButton(tooltip: 'Fermer les diagnostics', onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
             ]),
             const SizedBox(height: 8),
-            const Text('Le curseur est placé sur la première ligne signalée.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.5)),
+            const Text('Choisis un message pour aller à sa ligne.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.5)),
             const SizedBox(height: 16),
-            if (diagnostics.error != null)
-              _diagnosticCard(diagnostics.error!, true)
-            else
-              for (final diagnostic in diagnostics.warnings)
-                _diagnosticCard(diagnostic.toString(), diagnostic.estErreur),
-            const SizedBox(height: 12),
-            SizedBox(width: double.infinity, child: ElevatedButton.icon(
-              onPressed: () { Navigator.pop(sheetContext); setState(() => _selectedTabIndex = 0); },
-              icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Revenir au code'),
-            )),
+            for (final diagnostic in [...diagnostics.erreurs, ...diagnostics.avertissements])
+              _diagnosticCard(diagnostic.toString(), diagnostic.estErreur, () {
+                Navigator.pop(sheetContext);
+                _allerALaLigne(diagnostic.line);
+              }),
           ]),
         ),
       ),
     );
   }
 
-  Widget _diagnosticCard(String message, bool error) {
-    final color = error ? const Color(0xFFFF9B9B) : SenAlgoTheme.neonYellow;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: 0.2))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(error ? Icons.error_outline_rounded : Icons.warning_amber_rounded, color: color, size: 20),
-        const SizedBox(width: 12),
-        Expanded(child: SelectableText(message, style: const TextStyle(fontSize: 13, height: 1.6))),
-      ]),
+  Widget _diagnosticCard(String message, bool error, VoidCallback onTap) {
+    final color = error ? SenAlgoTheme.error : SenAlgoTheme.neonYellow;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        onTap: onTap,
+        tileColor: color.withValues(alpha: 0.06),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: color.withValues(alpha: 0.2)),
+        ),
+        leading: Icon(error ? Icons.error_outline_rounded : Icons.warning_amber_rounded, color: color, size: 20),
+        title: Text(message, style: const TextStyle(fontSize: 13, height: 1.6)),
+        trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
+      ),
     );
   }
 
@@ -373,18 +339,13 @@ class _MainScreenState extends ConsumerState<MainScreen> {
             onOpenFile: _openFile,
             onSaveFile: _saveFile,
             onNewFile: _createNewFile,
-            onClearCode: () => _codeController.clear(),
+            onClearCode: () => _remplacerProgramme('', 'Code effacé'),
             onShowPython: _showPythonTranslation,
             onShowHelp: () => showLanguageGuide(context),
-            onStop: () {
-              setState(() => _autoPlayEnabled = false);
-              // Débloque le pas-à-pas ou l'attente de saisie...
-              ref.read(stepCompleterProvider)?.completeError(kStoppedByUserSignal);
-              ref.read(inputCompleterProvider)?.completeError(kStoppedByUserSignal);
-              // ...et prévient l'interpréteur, seul moyen d'arrêter une
-              // exécution normale, qui ne s'interrompt sur rien.
-              ref.read(runningInterpreterProvider)?.demanderArret();
-            },
+            onCheckUpdate: ref.watch(serviceMiseAJourProvider) == null
+                ? null
+                : () => ref.read(miseAJourProvider.notifier).chercher(),
+            onStop: _arreter,
             onStep: () {
               setState(() => _autoPlayEnabled = false);
               ref.read(stepCompleterProvider)?.complete();
@@ -392,12 +353,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
             onToggleAutoPlay: _toggleAutoPlay,
             onRunStepByStep: () {
               FocusManager.instance.primaryFocus?.unfocus();
-              Runner(ref).run(_codeController.text, stepByStep: true);
+              Runner(ref).run(_codeController.fullText, stepByStep: true);
               if (isMobile) setState(() => _selectedTabIndex = 0);
             },
             onRun: () {
               FocusManager.instance.primaryFocus?.unfocus();
-              Runner(ref).run(_codeController.text);
+              Runner(ref).run(_codeController.fullText);
               if (isMobile) setState(() => _selectedTabIndex = 1);
             },
           ),
@@ -406,6 +367,9 @@ class _MainScreenState extends ConsumerState<MainScreen> {
             bottom: false,
             child: Column(
               children: [
+                UpdateBanner(
+                  avantInstallation: () => AutoSaveService.enregistrer(_codeController.fullText),
+                ),
                 if (isMobile && (executionState.status != ExecutionStatus.idle))
                   _buildExecutionStrip(executionState),
                 Expanded(child: isMobile
@@ -482,7 +446,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                   const SizedBox(width: 16),
                   const Icon(Icons.restore_rounded, color: SenAlgoTheme.muted, size: 16),
                   const SizedBox(width: 8),
-                  const Text('Reprise automatique', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 11)),
+                  const Text('Reprise automatique', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12)),
                 ]),
               ),
         );
@@ -500,13 +464,15 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       wrapLines: _wrapLines,
       onToggleWrap: () => setState(() => _wrapLines = !_wrapLines),
       onRun: () {
-        if (executionState.status == ExecutionStatus.running) return;
-        Runner(ref).run(_codeController.text);
+        if (executionState.enCours) return;
+        Runner(ref).run(_codeController.fullText);
         if (MediaQuery.of(context).size.width < 800) {
           setState(() => _selectedTabIndex = 1);
         }
       },
       onSave: _saveFile,
+      focusNode: _focusEditeur,
+      readOnly: executionState.enCours,
     );
   }
 
@@ -537,11 +503,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     try {
       final contents = await AlgoFileService.pickAndRead();
       if (contents == null || !mounted) return;
-      _codeController.fullText = contents;
-      setState(() => _selectedTabIndex = 0);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Fichier chargé avec succès', style: TextStyle(color: SenAlgoTheme.darkBg)), backgroundColor: SenAlgoTheme.neonGreen),
-      );
+      _remplacerProgramme(contents, 'Fichier chargé');
     } catch (e) {
       messenger.showSnackBar(
         SnackBar(content: Text('Erreur lors du chargement: $e'), backgroundColor: Colors.redAccent),
@@ -553,7 +515,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     // Voir _openFile : messager capturé avant tout await.
     final messenger = ScaffoldMessenger.of(context);
     try {
-      if (!await AlgoFileService.pickAndWrite(_codeController.text)) return;
+      if (!await AlgoFileService.pickAndWrite(_codeController.fullText)) return;
       messenger.showSnackBar(
         const SnackBar(content: Text('Fichier sauvegardé avec succès', style: TextStyle(color: SenAlgoTheme.darkBg)), backgroundColor: SenAlgoTheme.neonGreen),
       );
@@ -565,24 +527,23 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   }
 
   void _createNewFile() {
-    setState(() => _selectedTabIndex = 0);
-    _codeController.fullText = """ALGORITHME NomDeLAlgorithme
+    _remplacerProgramme("""ALGORITHME NomDeLAlgorithme
 CONSTANTES
-  // Définissez vos constantes ici (ex: PI = 3.14)
+  // Définis tes constantes ici (ex: PI = 3.14)
 
 VARIABLES
-  // Déclarez vos variables ici (ex: x: entier)
+  // Déclare tes variables ici (ex: x: entier)
 
 DEBUT
-  // Écrivez vos instructions ici
+  // Écris tes instructions ici
   ecrire("Bonjour SenAlgo !\\n")
-FIN""";
+FIN""", 'Nouveau fichier créé');
   }
 
 
   void _showPythonTranslation() {
     FocusManager.instance.primaryFocus?.unfocus();
-    showPythonTranslationDialog(context, _codeController.text);
+    showPythonTranslationDialog(context, _codeController.fullText);
   }
 
   Widget _buildExamplesMenu() {
@@ -593,8 +554,7 @@ FIN""";
         FocusManager.instance.primaryFocus?.unfocus();
         final code = await showExamplesLibrary(context);
         if (code == null || !mounted) return;
-        _codeController.fullText = code;
-        setState(() => _selectedTabIndex = 0);
+        _remplacerProgramme(code, 'Exemple chargé');
       },
     );
   }

@@ -25,8 +25,12 @@ class DiagnosticsBadge extends StatelessWidget {
   /// Appelé au clic, pour amener le curseur sur la ligne concernée.
   final VoidCallback? onTap;
 
+  /// Ouvre la liste complète, utile seulement s'il y a plusieurs signalements.
+  final VoidCallback? onVoirTout;
+
   const DiagnosticsBadge({
     super.key,
+    this.onVoirTout,
     required this.error,
     required this.errorLine,
     required this.warnings,
@@ -45,13 +49,13 @@ class DiagnosticsBadge extends StatelessWidget {
     final String infobulle;
 
     if (error != null) {
-      couleur = Colors.redAccent;
+      couleur = SenAlgoTheme.error;
       icone = Icons.error_outline;
-      texte = "Ligne ${errorLine ?? '?'} : $error";
+      texte = errorLine == null ? error! : "Ligne $errorLine : $error";
       infobulle = error!;
     } else if (erreurs.isNotEmpty) {
       final n = erreurs.length;
-      couleur = Colors.redAccent;
+      couleur = SenAlgoTheme.error;
       icone = Icons.error_outline;
       texte = n == 1 ? "1 erreur, ${erreurs.first}" : "$n erreurs, ${erreurs.first}";
       // L'infobulle liste tout, erreurs d'abord : les avertissements restants
@@ -88,13 +92,23 @@ class DiagnosticsBadge extends StatelessWidget {
             Flexible(
               child: Text(
                 texte,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  color: aUneErreur ? Colors.redAccent : (aDesAvertissements ? couleur : Colors.grey),
+                  color: aUneErreur || aDesAvertissements ? couleur : SenAlgoTheme.muted,
                 ),
               ),
             ),
+            if (onVoirTout != null && error == null && warnings.length > 1)
+              TextButton(
+                onPressed: onVoirTout,
+                style: TextButton.styleFrom(
+                  foregroundColor: SenAlgoTheme.neonCyan,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: const Text('Voir tout', style: TextStyle(fontSize: 12)),
+              ),
           ],
         ),
       ),

@@ -24,6 +24,34 @@ class Diagnostics {
 
   static const vide = Diagnostics();
 
+  /// Analyse [source] : syntaxe d'abord, puis sens.
+  factory Diagnostics.pour(String source) {
+    try {
+      final programme = Parser(Lexer(source).scanTokens()).parse();
+      return Diagnostics(warnings: SemanticAnalyzer().analyser(programme));
+    } catch (e) {
+      final message = e.toString();
+      final ligne = RegExp(r'ligne (\d+)').firstMatch(message);
+      return Diagnostics(
+        error: message,
+        errorLine: ligne != null ? int.tryParse(ligne.group(1)!) : null,
+      );
+    }
+  }
+
+  /// Message d'erreur sans son numéro de ligne, affiché à part.
+  String? get errorSansLigne {
+    final message = error;
+    if (message == null || errorLine == null) return message;
+    final court = message
+        .replaceFirst(RegExp(r'^Erreur ligne \d+\s*:\s*'), '')
+        .replaceFirst(RegExp(r'\s*\(ligne \d+\)|\s+ligne \d+(?=\.?$)'), '');
+    return court.isEmpty ? message : court[0].toUpperCase() + court.substring(1);
+  }
+
+  /// Nombre de signalements à montrer.
+  int get nombre => error != null ? 1 : warnings.length;
+
   /// Signalements bloquants : le programme ne démarrera pas tant qu'il en
   /// reste un.
   List<SemanticDiagnostic> get erreurs => warnings.where((d) => d.estErreur).toList();
@@ -38,7 +66,8 @@ class Diagnostics {
   bool get aDesAvertissements => !aUneErreur && warnings.isNotEmpty;
 
   /// Ligne vers laquelle amener le curseur au clic sur le badge.
-  int? get ligneAAtteindre => errorLine ?? (warnings.isNotEmpty ? warnings.first.line : null);
+  int? get ligneAAtteindre =>
+      errorLine ?? (erreurs.isNotEmpty ? erreurs : warnings).firstOrNull?.line;
 }
 
 class DiagnosticsNotifier extends Notifier<Diagnostics> {
@@ -49,19 +78,7 @@ class DiagnosticsNotifier extends Notifier<Diagnostics> {
   ///
   /// L'appelant est responsable du différé : analyser à chaque frappe serait
   /// inutilement coûteux.
-  void analyser(String source) {
-    try {
-      final programme = Parser(Lexer(source).scanTokens()).parse();
-      state = Diagnostics(warnings: SemanticAnalyzer().analyser(programme));
-    } catch (e) {
-      final message = e.toString();
-      final ligne = RegExp(r'ligne (\d+)').firstMatch(message);
-      state = Diagnostics(
-        error: message,
-        errorLine: ligne != null ? int.tryParse(ligne.group(1)!) : null,
-      );
-    }
-  }
+  void analyser(String source) => state = Diagnostics.pour(source);
 }
 
 final diagnosticsProvider =
