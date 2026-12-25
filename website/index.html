@@ -450,7 +450,7 @@
     }
 
     /* Le bouton vert fait déjà ce travail quand le menu est déplié. */
-    @media (min-width:1141px) {
+    @media (min-width:961px) {
       .links .in-menu {
         display: none
       }
@@ -472,7 +472,7 @@
       display: none
     }
 
-    @media (max-width:1140px) {
+    @media (max-width:960px) {
       .menu-btn {
         display: inline-grid
       }
@@ -1908,7 +1908,7 @@
     </defs>
   </svg>
 
-  <header class="nav" id="top">
+  <header class="nav">
     <div class="wrap nav-in">
       <a class="brand" href="#top" aria-label="SenAlgo, haut de page">
         <img class="logo" id="logo"
@@ -1923,8 +1923,9 @@
         <a href="#langage">Le langage</a>
         <a class="in-menu" href="#telecharger">Télécharger</a>
         <a href="#faq">Questions</a>
-        <a href="#contact">Contact</a>
-        <a href="https://abib17drame.github.io/SenAlgo/" target="_blank" rel="noopener">Version web</a>
+        <a class="in-menu" href="#contact">Contact</a>
+        <a class="in-menu" href="https://abib17drame.github.io/SenAlgo/" target="_blank" rel="noopener">Version web</a>
+        <span class="nav-ind" aria-hidden="true"></span>
       </nav>
       <div class="nav-r">
         <button class="icon-btn" id="theme" type="button" aria-label="Changer de thème">
@@ -1935,15 +1936,9 @@
             <use href="#i-moon" />
           </svg>
         </button>
-        <a class="pill ghost gh-pill" href="https://github.com/abib17Drame/SenAlgo" target="_blank" rel="noopener"><svg
-            class="ic" aria-hidden="true">
-            <use href="#i-gh" />
-          </svg>GitHub</a>
         <a class="pill primary nav-dl" href="#telecharger">Télécharger</a>
         <button class="icon-btn menu-btn" id="menu" type="button" aria-label="Ouvrir le menu" aria-expanded="false"
-          aria-controls="links"><svg class="ic" aria-hidden="true">
-            <use href="#i-menu" />
-          </svg></button>
+          aria-controls="links"><span class="burger" aria-hidden="true"></span></button>
       </div>
     </div>
   </header>
@@ -2803,19 +2798,34 @@ FIN</pre>
       syncTheme();
 
       var nav = $('.nav');
-      function stuck() { nav.classList.toggle('stuck', scrollY > 8) }
-      addEventListener('scroll', stuck, { passive: true }); stuck();
-      var menuBtn = $('#menu');
-      function closeMenu() {
-        if (nav.classList.contains('open')) {
-          nav.classList.remove('open');
-          menuBtn.setAttribute('aria-expanded', 'false');
-        }
+      // La barre prend la palette de la bande qu'elle survole et suit la section lue.
+      var bands = $$('main .night, main .paper, main .final-band'), ind = $('.nav-ind'), wait = false;
+      var spots = $$('#links a[href^="#"]').map(function (a) { return { a: a, s: $(a.getAttribute('href')) } });
+      function navSync() {
+        wait = false;
+        var under = bands.filter(function (b) { var r = b.getBoundingClientRect(); return r.top <= 42 && r.bottom > 42 })[0];
+        nav.classList.toggle('night', !!under && !under.classList.contains('paper'));
+        nav.classList.toggle('paper', !!under && under.classList.contains('paper'));
+        var now = null;
+        spots.forEach(function (x) { if (x.s.getBoundingClientRect().top <= innerHeight * .4) { if (!now || x.s.offsetTop > now.s.offsetTop) now = x } });
+        spots.forEach(function (x) { if (x === now) x.a.setAttribute('aria-current', 'true'); else x.a.removeAttribute('aria-current') });
+        var on = now && now.a.offsetWidth;
+        ind.style.opacity = on ? 1 : 0;
+        if (on) { ind.style.width = now.a.offsetWidth + 'px'; ind.style.transform = 'translateX(' + now.a.offsetLeft + 'px)' }
       }
+      function navAsk() { if (!wait) { wait = true; requestAnimationFrame(navSync) } }
+      addEventListener('scroll', navAsk, { passive: true }); addEventListener('resize', navAsk); navSync();
+      if (document.fonts) document.fonts.ready.then(navAsk);
+      var menuBtn = $('#menu');
+      function setMenu(o) {
+        nav.classList.toggle('open', o); root.classList.toggle('menu-open', o);
+        menuBtn.setAttribute('aria-expanded', o); menuBtn.setAttribute('aria-label', o ? 'Fermer le menu' : 'Ouvrir le menu');
+      }
+      function closeMenu() { if (nav.classList.contains('open')) setMenu(false) }
+      matchMedia('(min-width:961px)').addEventListener('change', closeMenu);
       menuBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var o = nav.classList.toggle('open');
-        this.setAttribute('aria-expanded', o);
+        setMenu(!nav.classList.contains('open'));
       });
       document.addEventListener('click', function (e) {
         if (!e.target.closest('#links') && !e.target.closest('#menu')) {
@@ -2823,7 +2833,7 @@ FIN</pre>
         }
       });
       document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeMenu();
+        if (e.key === 'Escape' && nav.classList.contains('open')) { closeMenu(); menuBtn.focus() }
       });
       $$('#links a').forEach(function (a) {
         a.addEventListener('click', closeMenu);
