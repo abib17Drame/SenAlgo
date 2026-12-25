@@ -39,13 +39,13 @@ class SenAlgoMode {
 }
 
 class SenAlgoSyntaxColors {
-  static final Map<String, TextStyle> styles = {
-    'keyword': const TextStyle(color: SenAlgoTheme.neonGreen, fontWeight: FontWeight.bold),
-    'literal': const TextStyle(color: SenAlgoTheme.neonPink),
-    'built_in': const TextStyle(color: SenAlgoTheme.neonYellow),
-    'string': const TextStyle(color: Colors.orangeAccent),
-    'comment': const TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
-    'number': const TextStyle(color: SenAlgoTheme.neonCyan),
-    'operator': const TextStyle(color: SenAlgoTheme.neonPink),
-  };
+  static Map<String, TextStyle> get styles => {
+        'keyword': TextStyle(color: SenAlgoTheme.neonGreen, fontWeight: FontWeight.bold),
+        'literal': TextStyle(color: SenAlgoTheme.neonPink),
+        'built_in': TextStyle(color: SenAlgoTheme.neonYellow),
+        'string': TextStyle(color: SenAlgoTheme.chaine),
+        'comment': TextStyle(color: SenAlgoTheme.commentaire, fontStyle: FontStyle.italic),
+        'number': TextStyle(color: SenAlgoTheme.neonCyan),
+        'operator': TextStyle(color: SenAlgoTheme.neonPink),
+      };
 }

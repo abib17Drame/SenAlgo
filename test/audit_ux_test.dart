@@ -256,7 +256,7 @@ void main() {
       await tester.pumpWidget(UncontrolledProviderScope(
         container: etat,
         child: MaterialApp(
-          theme: SenAlgoTheme.darkTheme,
+          theme: SenAlgoTheme.theme,
           home: const Scaffold(body: ConsolePanel(showVariables: false)),
         ),
       ));
@@ -309,6 +309,6 @@ void main() {
       final police = await rootBundle.load('assets/fonts/$nom.ttf');
       expect(police.lengthInBytes, greaterThan(100000));
     }
-    expect(SenAlgoTheme.darkTheme.textTheme.bodyMedium!.fontFamily, 'Inter');
+    expect(SenAlgoTheme.theme.textTheme.bodyMedium!.fontFamily, 'Inter');
   });
 }

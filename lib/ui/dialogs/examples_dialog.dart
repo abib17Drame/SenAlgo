@@ -33,7 +33,7 @@ class _ExamplesLibraryState extends State<_ExamplesLibrary> {
             IconButton(tooltip: 'Fermer les exemples', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
           ]),
           const SizedBox(height: 4),
-          Text(_selected == null ? '${kExamplePrograms.length} programmes à explorer, comprendre et modifier.' : 'Explore le code avant de le charger dans l’éditeur.', style: const TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.5)),
+          Text(_selected == null ? '${kExamplePrograms.length} programmes à explorer, comprendre et modifier.' : 'Explore le code avant de le charger dans l’éditeur.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.5)),
           const SizedBox(height: 16),
           if (_selected == null) ...[
             TextField(onChanged: (value) => setState(() => _query = value), decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Rechercher un exemple')),
@@ -47,9 +47,9 @@ class _ExamplesLibraryState extends State<_ExamplesLibrary> {
                   tileColor: SenAlgoTheme.raisedSurface,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  leading: const Icon(Icons.code_rounded, color: SenAlgoTheme.neonCyan),
+                  leading: Icon(Icons.code_rounded, color: SenAlgoTheme.neonCyan),
                   title: Text(example.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: Text('${example.code.split('\n').length} lignes · Aperçu du programme', style: const TextStyle(fontSize: 12, color: SenAlgoTheme.muted)),
+                  subtitle: Text('${example.code.split('\n').length} lignes · Aperçu du programme', style: TextStyle(fontSize: 12, color: SenAlgoTheme.muted)),
                   trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
                   onTap: () { FocusManager.instance.primaryFocus?.unfocus(); setState(() => _selected = example); },
                 );
@@ -63,7 +63,7 @@ class _ExamplesLibraryState extends State<_ExamplesLibrary> {
               child: SingleChildScrollView(child: SelectableText(_selected!.code, style: SenAlgoTheme.code(fontSize: 13, height: 1.65, color: SenAlgoTheme.ink))),
             )),
             const SizedBox(height: 12),
-            const Text('Le chargement remplace le programme dans l’éditeur.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12)),
+            Text('Le chargement remplace le programme dans l’éditeur.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12)),
             const SizedBox(height: 12),
             Row(children: [
               OutlinedButton(onPressed: () => setState(() => _selected = null), child: const Text('Retour')),

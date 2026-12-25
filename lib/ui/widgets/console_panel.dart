@@ -84,7 +84,7 @@ class _ConsolePanelState extends ConsumerState<ConsolePanel> {
     final texte = console.texte;
 
     if (texte.isEmpty) {
-      _annoncer('Console vide : rien à copier', Colors.orange);
+      _annoncer('Console vide : rien à copier', SenAlgoTheme.neonYellow);
       return;
     }
 
@@ -92,7 +92,7 @@ class _ConsolePanelState extends ConsumerState<ConsolePanel> {
       _annoncer('$nombre ligne${nombre > 1 ? "s" : ""} copiée${nombre > 1 ? "s" : ""}',
           SenAlgoTheme.neonGreen);
     }).catchError((error) {
-      _annoncer('Erreur lors de la copie : $error', Colors.redAccent);
+      _annoncer('Erreur lors de la copie : $error', SenAlgoTheme.error);
     });
   }
 
@@ -100,7 +100,7 @@ class _ConsolePanelState extends ConsumerState<ConsolePanel> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(color: SenAlgoTheme.darkBg)),
+        content: Text(message, style: TextStyle(color: SenAlgoTheme.darkBg)),
         duration: const Duration(seconds: 2),
         backgroundColor: couleur,
       ),
@@ -169,13 +169,13 @@ class _ConsolePanelState extends ConsumerState<ConsolePanel> {
   Widget _buildSaisie() {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SenAlgoTheme.raisedSurface,
         border: Border(top: BorderSide(color: SenAlgoTheme.border)),
       ),
       child: Row(
         children: [
-          const Text("> ", style: TextStyle(color: SenAlgoTheme.neonGreen)),
+          Text("> ", style: TextStyle(color: SenAlgoTheme.neonGreen)),
           Expanded(
             child: TextField(
               controller: _saisieController,
@@ -190,16 +190,16 @@ class _ConsolePanelState extends ConsumerState<ConsolePanel> {
                 border: InputBorder.none,
                 filled: false,
                 hintText: "Ta valeur…",
-                hintStyle: const TextStyle(color: SenAlgoTheme.muted, fontSize: 13),
+                hintStyle: TextStyle(color: SenAlgoTheme.muted, fontSize: 13),
                 errorText: _saisieVide ? 'Écris une valeur avant de valider.' : null,
-                errorStyle: const TextStyle(color: SenAlgoTheme.error, fontSize: 12),
+                errorStyle: TextStyle(color: SenAlgoTheme.error, fontSize: 12),
               ),
               textInputAction: TextInputAction.send,
               onSubmitted: _valider,
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.send_rounded, color: SenAlgoTheme.neonCyan, size: 18),
+            icon: Icon(Icons.send_rounded, color: SenAlgoTheme.neonCyan, size: 18),
             onPressed: () => _valider(_saisieController.text),
             tooltip: 'Valider',
           ),

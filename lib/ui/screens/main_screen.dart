@@ -1,20 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_code_editor/flutter_code_editor.dart';
-// ignore_for_file: implementation_imports
-import 'package:flutter_code_editor/src/code_field/actions/enter_key.dart';
-import 'package:flutter_code_editor/src/code_field/actions/tab.dart';
 import '../../state/execution_provider.dart';
 import '../../state/diagnostics_provider.dart';
+import '../../state/partage_provider.dart';
 import '../../state/update_provider.dart';
+import '../../core/partage/lien.dart';
+import '../dialogs/partage_dialog.dart';
 import '../widgets/update_banner.dart';
 import '../theme.dart';
-import '../editor_highlight.dart';
+import '../apprendre/apprendre_screen.dart';
 import '../editor/code_history.dart';
 import '../editor/code_lines.dart';
-import '../editor/senalgo_analyzer.dart';
-import '../editor/senalgo_enter_modifier.dart';
+import '../editor/editeur_pret.dart';
 import '../widgets/resizable_split_view.dart';
 import '../widgets/execution_status_view.dart';
 import '../widgets/diagnostics_badge.dart';
@@ -43,6 +41,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   late String _dernierTexte;
   bool _showVariables = true;
   bool _autoPlayEnabled = false;
+  bool _repriseFinie = false;
+
+  /// Vitesse de la lecture automatique : 1, 2 ou 4.
+  int _vitesse = 1;
 
   /// Retour à la ligne automatique dans l'éditeur. Activé par défaut : sans
   /// lui, une instruction un peu longue sort de l'écran sur un téléphone.
@@ -59,53 +61,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   void initState() {
     super.initState();
     _programmeInitial = ref.read(sourceCodeProvider);
-    _codeController = SenAlgoCodeController(
-      text: _programmeInitial,
-      language: SenAlgoMode.grammaire,
-      analyzer: const SenAlgoAnalyzer(),
-      modifiers: [
-        const SenAlgoEnterModifier(),
-        ...CodeController.defaultCodeModifiers.where((m) => m.char != '\n'),
-      ],
-    );
+    _codeController = creerEditeur(_programmeInitial);
     _dernierTexte = _codeController.fullText;
-    // Crée l'historique avant la première frappe, sinon elle n'est pas annulable.
-    _codeController.historyController;
-
-    _codeController.actions[UndoTextIntent] =
-        CallbackAction<UndoTextIntent>(onInvoke: (_) => _codeController.undoEdit());
-    _codeController.actions[RedoTextIntent] =
-        CallbackAction<RedoTextIntent>(onInvoke: (_) => _codeController.redoEdit());
-
-    // Entrée et Tab ne complètent un mot que si c'est sans risque.
-    _codeController.actions[EnterKeyIntent] = CallbackAction<Intent>(
-      onInvoke: (_) {
-        if (_codeController.completionApplicable) {
-          _codeController.insertSelectedWord();
-          return null;
-        }
-        final sel = _codeController.selection;
-        if (!sel.isValid) return null;
-
-        // Le raccourci doit produire l'indentation et son curseur ensemble,
-        // sans dépendre de la détection d'insertion du package sur le Web.
-        final newValue = const SenAlgoEnterModifier().updateString(
-          _codeController.text, sel, _codeController.params,
-        );
-        if (newValue != null) _codeController.value = newValue;
-        return null;
-      },
-    );
-    _codeController.actions[TabKeyIntent] = CallbackAction<Intent>(
-      onInvoke: (_) {
-        if (_codeController.completionApplicable) {
-          _codeController.insertSelectedWord();
-        } else {
-          _codeController.insertStr('  ');
-        }
-        return null;
-      },
-    );
 
     _codeController.addListener(() {
       // `fullText` partout : `text` omet les blocs repliés.
@@ -115,7 +72,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       _scheduleDiagnostics();
     });
     _scheduleDiagnostics();
-    _reprendreProgramme();
+    // Un programme partagé s'ouvre par-dessus le travail repris, jamais avant.
+    _reprendreProgramme().whenComplete(() {
+      _repriseFinie = true;
+      _ouvrirPartage();
+    });
     ref.read(miseAJourProvider.notifier).chercherEnSilence();
   }
 
@@ -133,8 +94,25 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     _codeController.historyController.deleteHistory();
   }
 
+  /// Ouvre le programme reçu par un lien, s'il y en a un.
+  void _ouvrirPartage() {
+    if (!mounted || !_repriseFinie) return;
+    final uri = ref.read(partageRecuProvider);
+    if (uri == null) return;
+    ref.read(partageRecuProvider.notifier).oublier();
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    final source = LienPartage.lire(uri);
+    if (source == null) {
+      (ScaffoldMessenger.of(context)..hideCurrentSnackBar()).showSnackBar(const SnackBar(
+        content: Text('Ce lien est abîmé ou incomplet. Demande qu’on te le renvoie.'),
+      ));
+    } else if (source != _codeController.fullText) {
+      _remplacerProgramme(source, 'Programme partagé ouvert', duree: const Duration(seconds: 20));
+    }
+  }
+
   /// Remplace le programme en laissant une chance de revenir en arrière.
-  void _remplacerProgramme(String source, String message) {
+  void _remplacerProgramme(String source, String message, {Duration duree = const Duration(seconds: 8)}) {
     if (ref.read(executionProvider).enCours) _arreter();
     final ancien = _codeController.fullText;
     _codeController.replaceProgram(source);
@@ -142,7 +120,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
       content: Text(message),
-      duration: const Duration(seconds: 8),
+      duration: duree,
       persist: false,
       action: ancien.trim().isEmpty || ancien == source
           ? null
@@ -197,7 +175,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       return;
     }
     
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await Future.delayed(Duration(milliseconds: 1500 ~/ _vitesse));
     if (mounted && _autoPlayEnabled) {
       _runAutoPlayCycle();
     }
@@ -268,7 +246,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               IconButton(tooltip: 'Fermer les diagnostics', onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
             ]),
             const SizedBox(height: 8),
-            const Text('Choisis un message pour aller à sa ligne.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.5)),
+            Text('Choisis un message pour aller à sa ligne.', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 13, height: 1.5)),
             const SizedBox(height: 16),
             for (final diagnostic in [...diagnostics.erreurs, ...diagnostics.avertissements])
               _diagnosticCard(diagnostic.toString(), diagnostic.estErreur, () {
@@ -318,6 +296,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       }
     });
 
+    ref.listen(partageRecuProvider, (_, uri) {
+      if (uri != null) _ouvrirPartage();
+    });
+
     final consoleState = ref.watch(consoleProvider);
     final variables = ref.watch(variablesProvider);
 
@@ -336,6 +318,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
             executionState: executionState,
             autoPlayEnabled: _autoPlayEnabled,
             examplesMenu: _buildExamplesMenu(),
+            onLearn: _apprendre,
+            onShare: () => montrerPartage(context, _codeController.fullText),
             onOpenFile: _openFile,
             onSaveFile: _saveFile,
             onNewFile: _createNewFile,
@@ -407,7 +391,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         child1: _buildEditorPanel(executionState),
                         child2: _showVariables
                           ? ResizableSplitView(
-                              axis: Axis.vertical, initialRatio: 0.65,
+                              axis: Axis.vertical, initialRatio: 0.5,
                               child1: _buildConsolePanel(consoleState, executionState),
                               child2: _buildVariablesPanel(variables),
                             )
@@ -437,16 +421,16 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               ))
             : Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                decoration: const BoxDecoration(color: SenAlgoTheme.darkBg, border: Border(top: BorderSide(color: SenAlgoTheme.border))),
+                decoration: BoxDecoration(color: SenAlgoTheme.darkBg, border: Border(top: BorderSide(color: SenAlgoTheme.border))),
                 child: Row(children: [
                   _buildStatusIndicator(executionState.status),
                   const SizedBox(width: 10),
                   Expanded(child: Text(_getStatusMessage(executionState), overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: _getStatusColor(executionState.status), fontSize: 12))),
                   const SizedBox(width: 16),
-                  const Icon(Icons.restore_rounded, color: SenAlgoTheme.muted, size: 16),
+                  Icon(Icons.restore_rounded, color: SenAlgoTheme.muted, size: 16),
                   const SizedBox(width: 8),
-                  const Text('Reprise automatique', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12)),
+                  Text('Reprise automatique', style: TextStyle(color: SenAlgoTheme.muted, fontSize: 12)),
                 ]),
               ),
         );
@@ -486,7 +470,15 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   }
 
   Widget _buildVariablesPanel(Map<String, dynamic> variables) =>
-      VariablesPanel(variables: variables);
+      VariablesPanel(
+        variables: variables,
+        etape: ref.watch(derniereEtapeProvider),
+        source: _codeController.fullText,
+        vitesse: _vitesse,
+        onVitesse: ref.watch(executionProvider).status == ExecutionStatus.stepping
+            ? () => setState(() => _vitesse = _vitesse == 4 ? 1 : _vitesse * 2)
+            : null,
+      );
 
   Widget _buildStatusIndicator(ExecutionStatus status) => ExecutionStatusDot(status: status);
 
@@ -506,7 +498,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       _remplacerProgramme(contents, 'Fichier chargé');
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Erreur lors du chargement: $e'), backgroundColor: Colors.redAccent),
+        SnackBar(content: Text('Erreur lors du chargement: $e', style: TextStyle(color: SenAlgoTheme.darkBg)), backgroundColor: SenAlgoTheme.error),
       );
     }
   }
@@ -517,11 +509,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     try {
       if (!await AlgoFileService.pickAndWrite(_codeController.fullText)) return;
       messenger.showSnackBar(
-        const SnackBar(content: Text('Fichier sauvegardé avec succès', style: TextStyle(color: SenAlgoTheme.darkBg)), backgroundColor: SenAlgoTheme.neonGreen),
+        SnackBar(content: Text('Fichier sauvegardé avec succès', style: TextStyle(color: SenAlgoTheme.darkBg)), backgroundColor: SenAlgoTheme.neonGreen),
       );
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Erreur lors de la sauvegarde: $e'), backgroundColor: Colors.redAccent),
+        SnackBar(content: Text('Erreur lors de la sauvegarde: $e', style: TextStyle(color: SenAlgoTheme.darkBg)), backgroundColor: SenAlgoTheme.error),
       );
     }
   }
@@ -546,9 +538,18 @@ FIN""", 'Nouveau fichier créé');
     showPythonTranslationDialog(context, _codeController.fullText);
   }
 
+  /// Ouvre les leçons. Un programme choisi là-bas revient dans l'éditeur.
+  Future<void> _apprendre() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final source = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const ApprendreScreen()),
+    );
+    if (source != null && mounted) _remplacerProgramme(source, 'Programme de la leçon chargé');
+  }
+
   Widget _buildExamplesMenu() {
     return IconButton(
-      icon: const Icon(Icons.auto_stories_outlined, color: SenAlgoTheme.neonCyan, size: 21),
+      icon: Icon(Icons.auto_stories_outlined, color: SenAlgoTheme.neonCyan, size: 21),
       tooltip: 'Exemples',
       onPressed: () async {
         FocusManager.instance.primaryFocus?.unfocus();
