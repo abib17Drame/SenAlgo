@@ -20,7 +20,10 @@
 
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+
+import 'web_indent_formatter.dart';
 import 'package:flutter/services.dart';
 import 'package:linked_scroll_controller/linked_scroll_controller.dart';
 
@@ -297,6 +300,23 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    // Sur le Web, Entrée ne doit pas être traité à la fois par le DOM et
+    // par le raccourci Flutter : la sélection native écraserait le curseur
+    // placé dans le bloc. Le champ consomme l'événement après son action.
+    if (kIsWeb &&
+        (event is KeyDownEvent || event is KeyRepeatEvent) &&
+        event.logicalKey == LogicalKeyboardKey.enter &&
+        !HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isAltPressed &&
+        !HardwareKeyboard.instance.isMetaPressed &&
+        widget.controller.value.composing.isCollapsed) {
+      final action = widget.controller.actions[EnterKeyIntent];
+      if (action != null) {
+        // ignore: invalid_use_of_protected_member
+        action.invoke(const EnterKeyIntent());
+        return KeyEventResult.handled;
+      }
+    }
     return widget.controller.onKey(event);
   }
 
@@ -444,6 +464,7 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
 
     final codeField = TextField(
       focusNode: _focusNode,
+      inputFormatters: kIsWeb ? [WebIndentFormatter(widget.controller.params)] : null,
       scrollPadding: widget.padding,
       style: textStyle,
       smartDashesType: widget.smartDashesType,
