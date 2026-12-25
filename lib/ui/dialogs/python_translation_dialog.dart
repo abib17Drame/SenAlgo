@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/lexer/lexer.dart';
 import '../../core/parser/parser.dart';
@@ -52,8 +51,8 @@ Future<void> showPythonTranslationDialog(BuildContext context, String source) {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: SenAlgoTheme.darkBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: SenAlgoTheme.border)),
                 child: SingleChildScrollView(child: SelectableText(
-                  error != null ? 'Impossible de traduire : corrigez d’abord les erreurs du programme.\n\n$error' : pythonCode,
-                  style: GoogleFonts.firaCode(fontSize: 13, height: 1.7, color: error != null ? const Color(0xFFFF9B9B) : SenAlgoTheme.ink),
+                  error != null ? 'Impossible de traduire : corrige d’abord les erreurs du programme.\n\n$error' : pythonCode,
+                  style: SenAlgoTheme.code(fontSize: 13, height: 1.7, color: error != null ? SenAlgoTheme.error : SenAlgoTheme.ink),
                 )),
               )),
               if (error == null) ...[

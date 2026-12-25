@@ -5,10 +5,23 @@ Rien n'est construit à la main.
 
 ## Publier
 
+Monter d'abord le numéro à deux endroits : `version` dans `pubspec.yaml`
+(avec le nombre après le `+`, qui doit augmenter pour Android) et
+`versionActuelle` dans `lib/core/update/release_info.dart`. Un test vérifie que
+les deux sont d'accord, et le workflow refuse un tag différent.
+
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
+
+## Mise à jour automatique
+
+Les applications installées cherchent la dernière version publiée une fois par
+jour et proposent de l'installer. Elles s'appuient sur le nom exact des
+fichiers de la release (`SenAlgo-linux-x64.tar.gz`, `SenAlgo-windows-x64.zip`,
+`SenAlgo-<architecture>.apk`) : ne pas les renommer. Les versions d'essai,
+marquées `prerelease`, ne sont pas proposées.
 
 Le tag déclenche le workflow. Il exécute d'abord `flutter analyze` et les
 tests ; si l'un des deux échoue, aucun paquet n'est fabriqué. Ensuite trois

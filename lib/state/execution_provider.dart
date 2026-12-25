@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/ast/ast.dart';
 import '../core/lexer/lexer.dart';
 import '../core/parser/parser.dart';
 import '../core/analyzer/semantic_analyzer.dart';
@@ -74,6 +75,12 @@ class ExecutionState {
     this.explanation,
     this.refuseAvantDemarrage = false,
   });
+
+  /// Un programme est-il en train de tourner, même en pause ?
+  bool get enCours =>
+      status == ExecutionStatus.running ||
+      status == ExecutionStatus.stepping ||
+      status == ExecutionStatus.waitingForInput;
 }
 
 class ExecutionNotifier extends Notifier<ExecutionState> {
@@ -145,6 +152,8 @@ class Runner {
   Runner(this.ref);
 
   Future<void> run(String source, {bool stepByStep = false}) async {
+    // Une seule exécution à la fois.
+    if (ref.read(executionProvider).enCours) return;
     ref.read(consoleProvider.notifier).clear();
     ref.read(variablesProvider.notifier).setVariables({});
     ref.read(executionProvider.notifier).setStatus(stepByStep ? ExecutionStatus.stepping : ExecutionStatus.running, line: null);
@@ -197,7 +206,10 @@ class Runner {
         onVariableChanged: (vars) { ref.read(variablesProvider.notifier).setVariables(vars); },
         onStatement: (node, explanation) async {
           if (stepByStep) {
-            final line = node.anchor?.line;
+            // Un appel seul sur sa ligne porte sa position dans l'expression.
+            final ancre = node.anchor ??
+                (node is ExpressionStmtNode ? node.expression.anchor : null);
+            final line = ancre?.line;
             ref.read(executionProvider.notifier).setStatus(ExecutionStatus.stepping, line: line, explanation: explanation);
             final completer = Completer<void>();
             ref.read(stepCompleterProvider.notifier).setCompleter(completer);

@@ -17,8 +17,7 @@
 //      pour ne pas entrer en conflit avec celles du package.
 //   2. Imports relatifs convertis en imports absolus `package:…/src/…`.
 //   3. `build()` court-circuite `_wrapInScrollView()` lorsque `wrap` est vrai.
-
-import 'dart:math';
+//   4. La gouttière du package est remplacée par `AlignedGutter`.
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -27,12 +26,13 @@ import 'web_indent_formatter.dart';
 import 'package:flutter/services.dart';
 import 'package:linked_scroll_controller/linked_scroll_controller.dart';
 
+import 'aligned_gutter.dart';
+import 'code_lines.dart';
+import 'completion_popup.dart';
+
 import 'package:flutter_code_editor/src/code_theme/code_theme.dart';
-import 'package:flutter_code_editor/src/gutter/gutter.dart';
 import 'package:flutter_code_editor/src/line_numbers/gutter_style.dart';
 import 'package:flutter_code_editor/src/search/widget/search_widget.dart';
-import 'package:flutter_code_editor/src/sizes.dart';
-import 'package:flutter_code_editor/src/wip/autocomplete/popup.dart';
 import 'package:flutter_code_editor/src/code_field/actions/comment_uncomment.dart';
 import 'package:flutter_code_editor/src/code_field/actions/enter_key.dart';
 import 'package:flutter_code_editor/src/code_field/actions/indent.dart';
@@ -204,6 +204,9 @@ class WrappingCodeField extends StatefulWidget {
 
   final GutterStyle gutterStyle;
 
+  /// Ligne en cours d'exécution, gardée visible à l'écran.
+  final int? currentLine;
+
   const WrappingCodeField({
     super.key,
     required this.controller,
@@ -226,6 +229,7 @@ class WrappingCodeField extends StatefulWidget {
     this.lineNumberBuilder,
     this.focusNode,
     this.onChanged,
+    this.currentLine,
     @Deprecated('Use gutterStyle instead') this.lineNumbers,
     @Deprecated('Use gutterStyle instead')
     this.lineNumberStyle = const GutterStyle(),
@@ -250,8 +254,9 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
 
   OverlayEntry? _suggestionsPopup;
   OverlayEntry? _searchPopup;
-  Offset _normalPopupOffset = Offset.zero;
-  Offset _flippedPopupOffset = Offset.zero;
+
+  /// Curseur à l'écran, connu une fois la liste de complétion placée.
+  Rect? _caret;
   double painterWidth = 0;
   double painterHeight = 0;
 
@@ -263,7 +268,7 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
   Color? _backgroundCol;
 
   final _editorKey = GlobalKey();
-  Offset? _editorOffset;
+  final _textFieldKey = GlobalKey();
 
   @override
   void initState() {
@@ -273,16 +278,20 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
     _codeScroll = _controllers?.addAndGet();
 
     widget.controller.addListener(_onTextChanged);
-    widget.controller.addListener(_updatePopupOffset);
     widget.controller.popupController.addListener(_onPopupStateChanged);
     widget.controller.searchController.addListener(
       _onSearchControllerChange,
     );
     _horizontalCodeScroll = ScrollController();
+    _codeScroll!.addListener(_suivreDefilement);
+    _horizontalCodeScroll!.addListener(_suivreDefilement);
     _focusNode = widget.focusNode ?? FocusNode();
     _focusNode!.attach(context, onKeyEvent: _onKeyEvent);
 
     widget.controller.searchController.codeFieldFocusNode = _focusNode;
+
+    // Une police chargée après coup change les retours à la ligne.
+    PaintingBinding.instance.systemFonts.addListener(rebuild);
 
     // Workaround for disabling spellchecks in FireFox
     // https://github.com/akvelon/flutter-code-editor/issues/197
@@ -304,6 +313,7 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
     // par le raccourci Flutter : la sélection native écraserait le curseur
     // placé dans le bloc. Le champ consomme l'événement après son action.
     if (kIsWeb &&
+        !widget.readOnly &&
         (event is KeyDownEvent || event is KeyRepeatEvent) &&
         event.logicalKey == LogicalKeyboardKey.enter &&
         !HardwareKeyboard.instance.isControlPressed &&
@@ -322,9 +332,9 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
 
   @override
   void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(rebuild);
     widget.controller.searchController.codeFieldFocusNode = null;
     widget.controller.removeListener(_onTextChanged);
-    widget.controller.removeListener(_updatePopupOffset);
     widget.controller.popupController.removeListener(_onPopupStateChanged);
     _suggestionsPopup?.remove();
     widget.controller.searchController.removeListener(
@@ -342,7 +352,6 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
   void didUpdateWidget(covariant WrappingCodeField oldWidget) {
     super.didUpdateWidget(oldWidget);
     oldWidget.controller.removeListener(_onTextChanged);
-    oldWidget.controller.removeListener(_updatePopupOffset);
     oldWidget.controller.popupController.removeListener(_onPopupStateChanged);
     oldWidget.controller.searchController.removeListener(
       _onSearchControllerChange,
@@ -350,11 +359,34 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
 
     widget.controller.searchController.codeFieldFocusNode = _focusNode;
     widget.controller.addListener(_onTextChanged);
-    widget.controller.addListener(_updatePopupOffset);
     widget.controller.popupController.addListener(_onPopupStateChanged);
     widget.controller.searchController.addListener(
       _onSearchControllerChange,
     );
+    final line = widget.currentLine;
+    if (line != null && line != oldWidget.currentLine) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealLine(line));
+    }
+  }
+
+  /// Fait défiler l'éditeur jusqu'à la ligne [line].
+  void _revealLine(int line) {
+    if (!mounted) return;
+    final offset = offsetOfLine(widget.controller, line);
+    _editable?.bringIntoView(TextPosition(offset: offset));
+  }
+
+  /// En lecture seule, les raccourcis qui modifient le texte sont neutralisés.
+  Map<Type, Action<Intent>> get _actions {
+    final actions = widget.controller.actions;
+    if (!widget.readOnly) return actions;
+    return {
+      for (final entry in actions.entries)
+        if (entry.key == SearchIntent || entry.key == DismissIntent)
+          entry.key: entry.value
+        else if (entry.key != CopySelectionTextIntent)
+          entry.key: DoNothingAction(),
+    };
   }
 
   void rebuild() {
@@ -389,16 +421,6 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
     widget.controller.text.split('\n').forEach((line) {
       if (line.length > longestLine.length) longestLine = line;
     });
-
-    if (_codeScroll != null && _editorKey.currentContext != null) {
-      final box = _editorKey.currentContext!.findRenderObject() as RenderBox?;
-      _editorOffset = box?.localToGlobal(Offset.zero);
-      if (_editorOffset != null) {
-        var fixedOffset = _editorOffset!;
-        fixedOffset += Offset(0, _codeScroll!.offset);
-        _editorOffset = fixedOffset;
-      }
-    }
 
     rebuild();
   }
@@ -460,9 +482,14 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
       height: themeData.textTheme.titleMedium?.height,
     );
 
-    textStyle = defaultTextStyle.merge(widget.textStyle);
+    // Même base que TextField (bodyLarge), dont l'interlettrage compte dans
+    // les mesures de la gouttière.
+    textStyle = (themeData.textTheme.bodyLarge ?? const TextStyle())
+        .merge(defaultTextStyle)
+        .merge(widget.textStyle);
 
     final codeField = TextField(
+      key: _textFieldKey,
       focusNode: _focusNode,
       inputFormatters: kIsWeb ? [WebIndentFormatter(widget.controller.params)] : null,
       scrollPadding: widget.padding,
@@ -477,6 +504,9 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
       scrollController: _codeScroll,
       decoration: const InputDecoration(
         isCollapsed: true,
+        filled: false,
+        // La densité compacte des ordinateurs remonterait le code de 4 px.
+        visualDensity: VisualDensity.standard,
         contentPadding: EdgeInsets.symmetric(vertical: 16),
         disabledBorder: InputBorder.none,
         border: InputBorder.none,
@@ -513,118 +543,52 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
     );
 
     return FocusableActionDetector(
-      actions: widget.controller.actions,
+      actions: _actions,
       shortcuts: _shortcuts,
       child: Container(
         decoration: widget.decoration,
         color: _backgroundCol,
         key: _wrappingCodeFieldKey,
         padding: const EdgeInsets.only(left: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.gutterStyle.showGutter) _buildGutter(),
-            Expanded(key: _editorKey, child: editingField),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.gutterStyle.showGutter) _buildGutter(constraints.maxWidth),
+              Expanded(key: _editorKey, child: editingField),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildGutter() {
+  Widget _buildGutter(double availableWidth) {
     final lineNumberSize = textStyle.fontSize;
     final lineNumberColor =
         widget.gutterStyle.textStyle?.color ?? textStyle.color?.withOpacity(.5);
 
+    // Partir du style du code garde la même hauteur de ligne que lui.
     final lineNumberTextStyle =
-        (widget.gutterStyle.textStyle ?? textStyle).copyWith(
+        textStyle.merge(widget.gutterStyle.textStyle).copyWith(
       color: lineNumberColor,
       fontFamily: textStyle.fontFamily,
       fontSize: lineNumberSize,
     );
 
-    final gutterStyle = widget.gutterStyle.copyWith(
-      textStyle: lineNumberTextStyle,
-      errorPopupTextStyle: widget.gutterStyle.errorPopupTextStyle ??
-          CodeTheme.of(context)?.styles['root'] ??
-          textStyle.copyWith(
-            fontSize: DefaultStyles.errorPopupTextSize,
-            backgroundColor: DefaultStyles.backgroundColor,
-            fontStyle: DefaultStyles.fontStyle,
-          ),
-    );
+    final gutterStyle = widget.gutterStyle.copyWith(textStyle: lineNumberTextStyle);
 
-    return GutterWidget(
-      codeController: widget.controller,
+    final width = AlignedGutter.widthFor(
+      context, widget.controller, gutterStyle, textStyle,
+    );
+    return AlignedGutter(
+      controller: widget.controller,
       style: gutterStyle,
+      codeStyle: textStyle,
+      codeWidth: widget.wrap ? availableWidth - width : double.infinity,
+      width: width,
       scrollController: _numberScroll,
-    );
-  }
-
-  void _updatePopupOffset() {
-    final textPainter = _getTextPainter(widget.controller.text);
-    final caretHeight = _getCaretHeight(textPainter);
-
-    final leftOffset = _getPopupLeftOffset(textPainter);
-    final normalTopOffset = _getPopupTopOffset(textPainter, caretHeight);
-    final flippedTopOffset = normalTopOffset -
-        (Sizes.autocompletePopupMaxHeight + caretHeight + Sizes.caretPadding);
-
-    setState(() {
-      _normalPopupOffset = Offset(leftOffset, normalTopOffset);
-      _flippedPopupOffset = Offset(leftOffset, flippedTopOffset);
-    });
-  }
-
-  TextPainter _getTextPainter(String text) {
-    return TextPainter(
-      textDirection: TextDirection.ltr,
-      text: TextSpan(text: text, style: textStyle),
-    )..layout();
-  }
-
-  Offset _getCaretOffset(TextPainter textPainter) {
-    return textPainter.getOffsetForCaret(
-      widget.controller.selection.base,
-      Rect.zero,
-    );
-  }
-
-  double _getCaretHeight(TextPainter textPainter) {
-    final double? caretFullHeight = textPainter.getFullHeightForCaret(
-      widget.controller.selection.base,
-      Rect.zero,
-    );
-    return caretFullHeight ?? 0;
-  }
-
-  double _getPopupLeftOffset(TextPainter textPainter) {
-    // ---- CORRECTIF SENALGO ----
-    // En mode retour à la ligne, `_wrapInScrollView` n'est pas utilisé et
-    // `_horizontalCodeScroll` n'est donc attaché à aucune zone défilante :
-    // lire `.offset` déclencherait une assertion. Il n'y a alors aucun
-    // décalage horizontal à compenser.
-    final horizontalOffset = (_horizontalCodeScroll?.hasClients ?? false)
-        ? _horizontalCodeScroll!.offset
-        : 0.0;
-    return max(
-      _getCaretOffset(textPainter).dx +
-          widget.padding.left -
-          horizontalOffset +
-          (_editorOffset?.dx ?? 0),
-      0,
-    );
-  }
-
-  double _getPopupTopOffset(TextPainter textPainter, double caretHeight) {
-    return max(
-      _getCaretOffset(textPainter).dy +
-          caretHeight +
-          16 +
-          widget.padding.top -
-          _codeScroll!.offset +
-          (_editorOffset?.dy ?? 0),
-      0,
+      lineNumberBuilder: widget.lineNumberBuilder,
     );
   }
 
@@ -634,6 +598,7 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
     if (!shouldShow) {
       _suggestionsPopup?.remove();
       _suggestionsPopup = null;
+      _caret = null;
       return;
     }
 
@@ -643,6 +608,7 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
     }
 
     _suggestionsPopup!.markNeedsBuild();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _placeSuggestions());
   }
 
   void _onSearchControllerChange() {
@@ -712,17 +678,40 @@ class _WrappingCodeFieldState extends State<WrappingCodeField> {
   OverlayEntry _buildSuggestionOverlay() {
     return OverlayEntry(
       builder: (context) {
-        return Popup(
-          normalOffset: _normalPopupOffset,
-          flippedOffset: _flippedPopupOffset,
+        final caret = _caret;
+        final box = _editorKey.currentContext?.findRenderObject() as RenderBox?;
+        if (caret == null || box == null) return const SizedBox.shrink();
+        return CompletionPopup(
           controller: widget.controller.popupController,
-          editingWindowSize: windowSize!,
+          caret: caret,
+          editor: box.localToGlobal(Offset.zero) & box.size,
           style: textStyle,
-          backgroundColor: _backgroundCol,
-          parentFocusNode: _focusNode!,
-          editorOffset: _editorOffset,
+          onSelected: widget.controller.insertSelectedWord,
         );
       },
     );
+  }
+
+  EditableTextState? get _editable {
+    final field = _textFieldKey.currentState;
+    return field is TextSelectionGestureDetectorBuilderDelegate
+        ? (field as TextSelectionGestureDetectorBuilderDelegate).editableTextKey.currentState
+        : null;
+  }
+
+  void _suivreDefilement() {
+    if (_suggestionsPopup == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _placeSuggestions());
+  }
+
+  /// Mesure la vraie position du curseur, une fois le texte mis en page.
+  void _placeSuggestions() {
+    if (!mounted) return;
+    final render = _editable?.renderEditable;
+    final selection = widget.controller.selection;
+    if (_suggestionsPopup == null || render == null || !selection.isValid) return;
+    final rect = render.getLocalRectForCaret(selection.extent);
+    _caret = render.localToGlobal(rect.topLeft) & rect.size;
+    _suggestionsPopup!.markNeedsBuild();
   }
 }

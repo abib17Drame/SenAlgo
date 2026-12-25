@@ -27,7 +27,8 @@ Future<_Lancement> _lancer(WidgetTester tester, String source) async {
     ),
   ));
 
-  await Runner(capture).run(source);
+  // L'interpréteur rend la main avec un vrai délai, que l'horloge simulée bloque.
+  await tester.runAsync(() => Runner(capture).run(source));
   await tester.pump();
 
   return _Lancement(

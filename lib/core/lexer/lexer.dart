@@ -249,10 +249,10 @@ class Lexer {
       _addToken(
         TokenType.ERREUR,
         texte.isEmpty
-            ? "Un caractère ne peut pas être vide : écrivez '?' avec une lettre, "
+            ? "Un caractère ne peut pas être vide : écris '?' avec une lettre, "
                 'ou "" pour une chaîne vide'
             : 'Un caractère ne contient qu\'une seule lettre, or \'$texte\' en a '
-                '${texte.length}. Pour un texte plus long, utilisez les guillemets doubles : "$texte"',
+                '${texte.length}. Pour un texte plus long, utilise les guillemets doubles : "$texte"',
       );
       return;
     }

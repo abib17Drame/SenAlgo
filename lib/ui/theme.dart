@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class SenAlgoTheme {
   static const neonGreen = Color(0xFF88E5BE);
@@ -12,6 +11,11 @@ class SenAlgoTheme {
   static const border = Color(0xFF26354B);
   static const muted = Color(0xFF93A4BA);
   static const ink = Color(0xFFE8EFF8);
+  static const error = Color(0xFFFF9B9B);
+
+  /// Style du code, avec la police embarquée dans l'application.
+  static TextStyle code({double fontSize = 14, double? height, Color? color}) =>
+      TextStyle(fontFamily: 'FiraCode', fontSize: fontSize, height: height, color: color);
 
   static ThemeData get darkTheme {
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
@@ -28,8 +32,9 @@ class SenAlgoTheme {
         onSurface: ink,
       ),
       scaffoldBackgroundColor: darkBg,
-      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme).apply(
-        bodyColor: ink, displayColor: ink,
+      fontFamily: 'Inter',
+      textTheme: ThemeData.dark().textTheme.apply(
+        fontFamily: 'Inter', bodyColor: ink, displayColor: ink,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: darkBg,
@@ -46,14 +51,14 @@ class SenAlgoTheme {
           backgroundColor: neonGreen, foregroundColor: darkBg,
           disabledBackgroundColor: raisedSurface, disabledForegroundColor: muted,
           elevation: 0, minimumSize: const Size(48, 48), shape: shape,
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: ink, side: const BorderSide(color: border),
           minimumSize: const Size(48, 48), shape: shape,
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -64,7 +69,7 @@ class SenAlgoTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating, backgroundColor: raisedSurface,
-        contentTextStyle: const TextStyle(color: ink), shape: shape,
+        contentTextStyle: const TextStyle(fontFamily: 'Inter', color: ink), shape: shape,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: surfaceBg, surfaceTintColor: Colors.transparent,

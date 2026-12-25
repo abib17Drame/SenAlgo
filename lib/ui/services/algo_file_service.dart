@@ -34,7 +34,7 @@ class AlgoFileService {
   /// annulé. Les erreurs d'écriture sont propagées à l'appelant.
   static Future<bool> pickAndWrite(String content) async {
     final path = await FilePicker.saveFile(
-      dialogTitle: 'Sauvegarder votre algorithme',
+      dialogTitle: 'Sauvegarder ton algorithme',
       fileName: suggestedFileName(content),
       type: FileType.custom,
       allowedExtensions: ['algo'],
