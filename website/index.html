@@ -27,7 +27,7 @@
   <meta property="og:image" content="https://senalgo.vercel.app/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="L'éditeur SenAlgo exécutant une factorielle pas à pas">
+  <meta property="og:image:alt" content="SenAlgo, l'algorithmique prend vie : des blocs numérotés en 3D en train de se trier">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SenAlgo — L'algorithmique en pseudocode français prend vie">
@@ -122,7 +122,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500&display=swap">
+    href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500&display=swap">
   <style>
     :root {
       color-scheme: dark;
@@ -220,7 +220,7 @@
       font: 400 16px/1.5 var(--font-ui);
       letter-spacing: -.007em;
       -webkit-font-smoothing: antialiased;
-      overflow-x: hidden
+      overflow-x: clip
     }
 
     img,
@@ -450,7 +450,7 @@
     }
 
     /* Le bouton vert fait déjà ce travail quand le menu est déplié. */
-    @media (min-width:1141px) {
+    @media (min-width:961px) {
       .links .in-menu {
         display: none
       }
@@ -472,7 +472,7 @@
       display: none
     }
 
-    @media (max-width:1140px) {
+    @media (max-width:960px) {
       .menu-btn {
         display: inline-grid
       }
@@ -1826,6 +1826,7 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="/refonte.css">
 </head>
 
 <body>
@@ -1907,7 +1908,7 @@
     </defs>
   </svg>
 
-  <header class="nav" id="top">
+  <header class="nav">
     <div class="wrap nav-in">
       <a class="brand" href="#top" aria-label="SenAlgo, haut de page">
         <img class="logo" id="logo"
@@ -1922,8 +1923,9 @@
         <a href="#langage">Le langage</a>
         <a class="in-menu" href="#telecharger">Télécharger</a>
         <a href="#faq">Questions</a>
-        <a href="#contact">Contact</a>
-        <a href="https://abib17drame.github.io/SenAlgo/" target="_blank" rel="noopener">Version web</a>
+        <a class="in-menu" href="#contact">Contact</a>
+        <a class="in-menu" href="https://abib17drame.github.io/SenAlgo/" target="_blank" rel="noopener">Version web</a>
+        <span class="nav-ind" aria-hidden="true"></span>
       </nav>
       <div class="nav-r">
         <button class="icon-btn" id="theme" type="button" aria-label="Changer de thème">
@@ -1934,24 +1936,18 @@
             <use href="#i-moon" />
           </svg>
         </button>
-        <a class="pill ghost gh-pill" href="https://github.com/abib17Drame/SenAlgo" target="_blank" rel="noopener"><svg
-            class="ic" aria-hidden="true">
-            <use href="#i-gh" />
-          </svg>GitHub</a>
         <a class="pill primary nav-dl" href="#telecharger">Télécharger</a>
         <button class="icon-btn menu-btn" id="menu" type="button" aria-label="Ouvrir le menu" aria-expanded="false"
-          aria-controls="links"><svg class="ic" aria-hidden="true">
-            <use href="#i-menu" />
-          </svg></button>
+          aria-controls="links"><span class="burger" aria-hidden="true"></span></button>
       </div>
     </div>
   </header>
 
   <main>
-    <section class="wrap hero" aria-labelledby="h1">
+    <section class="hero" aria-labelledby="h1">
       <div class="hero-copy">
-        <a class="announce" href="#apprendre"><span class="dot"></span>Nouveau : 15 leçons animées en 3D</a>
-        <h1 id="h1">L'algorithmique<br><span class="g">prend vie.</span></h1>
+        <h1 id="h1"><span class="rise"><span>L'algorithmique</span></span> <span class="rise"><span class="g">prend
+              vie.</span></span></h1>
         <p class="lead">Écris ton algorithme en pseudocode français. SenAlgo l'exécute, le déroule ligne par ligne en
           montrant les variables changer, puis le traduit en Python.</p>
         <div class="cta-row">
@@ -1961,9 +1957,29 @@
           <a class="pill ghost lg" href="https://abib17drame.github.io/SenAlgo/" target="_blank" rel="noopener">Ouvrir
             la version web</a>
         </div>
-        <p class="hero-meta">Windows, Linux, Android, ou directement dans ton navigateur.</p>
       </div>
+      <div class="stage">
+        <canvas id="sort" role="img"
+          aria-label="Des blocs numérotés en 3D se trient tout seuls, deux par deux, du plus petit au plus grand."></canvas>
+        <div class="stage-bar">
+          <span class="sort-cap" id="sort-cap" aria-hidden="true">Un tableau en désordre</span>
+          <button class="pill ghost" id="sort-again" type="button">Mélanger</button>
+        </div>
+      </div>
+    </section>
 
+    <div class="marq" aria-label="Exemples fournis avec SenAlgo">
+      <div class="marq-track">
+        <div class="marq-set" id="mq1"></div>
+        <div class="marq-set" id="mq2" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <section class="wrap demo band" aria-labelledby="h-demo">
+      <div class="sec-h">
+        <h2 id="h-demo">Tu écris. Il exécute. Tu comprends.</h2>
+        <p>Chaque ligne s'allume quand elle s'exécute. Les variables changent sous tes yeux, la console répond.</p>
+      </div>
       <div class="win" id="hero-win" role="img"
         aria-label="Démonstration animée : un algorithme est tapé, puis exécuté ligne par ligne, avec la console et les variables qui se mettent à jour.">
         <div class="win-bar" aria-hidden="true">
@@ -1994,21 +2010,78 @@
       </div>
     </section>
 
-    <div class="marq" aria-label="Exemples fournis avec SenAlgo">
-      <div class="marq-track">
-        <div class="marq-set" id="mq1"></div>
-        <div class="marq-set" id="mq2" aria-hidden="true"></div>
+    <section class="night band" id="apprendre" aria-labelledby="h-learn">
+      <div class="wrap ideas-h">
+        <div class="sec-h">
+          <h2 id="h-learn">Cinq idées, et tu sais programmer.</h2>
+          <p>SenAlgo contient 15 leçons courtes, de la première variable à la récursivité. Voici ce qu'elles te montrent.
+            Fais défiler.</p>
+        </div>
       </div>
-    </div>
-
-    <section class="sec wrap" id="apprendre" aria-labelledby="h-learn">
-      <div class="sec-h">
-        <h2 id="h-learn">Tu débutes ? Regarde l'algorithme bouger.</h2>
-        <p>15 leçons courtes, de la première variable à la récursivité. Une variable devient une boîte, une boucle
-          devient un circuit, un tableau devient une rangée de blocs que tu vois se trier.</p>
+      <div class="ideas" id="idees">
+        <div class="ideas-pin">
+          <canvas aria-hidden="true"></canvas>
+          <div class="ideas-txt">
+            <article class="idea on">
+              <h3>Une variable est une boîte.</h3>
+              <p>Tu y ranges une valeur. Si tu en mets une autre, la première s'en va.</p>
+              <pre class="idea-code">x : entier
+x <- 5
+x <- 8
+ecrire(x)</pre>
+            </article>
+            <article class="idea">
+              <h3>Une condition choisit un chemin.</h3>
+              <p>La question n'a que deux réponses. Le programme prend l'un ou l'autre, jamais les deux.</p>
+              <pre class="idea-code">lire(note)
+SI note ≥ 10 ALORS
+  ecrire("Admis")
+SINON
+  ecrire("Rattrapage")
+FINSI</pre>
+            </article>
+            <article class="idea">
+              <h3>Une boucle est un circuit.</h3>
+              <p>Les mêmes instructions, tour après tour, pendant que le compteur avance.</p>
+              <pre class="idea-code">POUR i ALLANT DE 1 à 10 FAIRE
+  ecrire(i)
+FINPOUR</pre>
+            </article>
+            <article class="idea">
+              <h3>Un tableau est une rangée.</h3>
+              <p>On passe devant chaque case, une par une, et on retient la plus grande.</p>
+              <pre class="idea-code">max <- t[1]
+POUR i ALLANT DE 2 à 8 FAIRE
+  SI t[i] > max ALORS
+    max <- t[i]
+  FINSI
+FINPOUR</pre>
+            </article>
+            <article class="idea">
+              <h3>Un appel attend le suivant.</h3>
+              <p>La fonction s'appelle elle-même avec un nombre plus petit. Puis tout se dénoue.</p>
+              <pre class="idea-code">FONCTION fact(n : entier) : entier
+SI n ≤ 1 ALORS
+  RETOURNER 1
+SINON
+  RETOURNER n * fact(n - 1)
+FINSI
+FIN</pre>
+            </article>
+          </div>
+          <div class="idea-nav" role="group" aria-label="Aller à une idée">
+            <button type="button" aria-current="step">Variable</button>
+            <button type="button">Condition</button>
+            <button type="button">Boucle</button>
+            <button type="button">Tableau</button>
+            <button type="button">Récursivité</button>
+          </div>
+        </div>
       </div>
+      <div class="wrap lesson">
+      <h3 class="big">Dans l'application, tu regardes, puis tu joues.</h3>
       <div class="learn">
-        <div class="film">
+        <div class="film film-big">
           <video data-film muted loop playsinline preload="none" width="1280" height="800"
             poster="/media/lecon-tri.jpg"
             aria-label="Leçon sur le tri filmée dans SenAlgo : le 7 est mis de côté dans une boîte, le 2 prend sa place, puis le 7 retombe dans la case libre.">
@@ -2031,29 +2104,23 @@
           </li>
         </ul>
       </div>
-      <ul class="chapters" aria-label="Les cinq chapitres">
-        <li><b>Les bases</b> variables, saisir</li>
-        <li><b>Choisir</b> SI, SELON</li>
-        <li><b>Répéter</b> POUR, TANT QUE, RÉPÉTER</li>
-        <li><b>Les tableaux</b> parcours, recherche, tri</li>
-        <li><b>Les sous-programmes</b> fonctions, procédures, récursivité</li>
-      </ul>
       <div class="cta-row" style="margin-top:32px">
         <a class="pill primary lg" href="https://abib17drame.github.io/SenAlgo/" target="_blank"
           rel="noopener">Commencer dans le navigateur</a>
       </div>
       <p class="where">Dans l'application, appuie sur le chapeau de diplômé en haut de l'écran. Les leçons
         sont sur Windows, Linux, Android et dans le navigateur.</p>
+      </div>
     </section>
 
-    <section class="sec wrap" id="fonctionnalites" aria-labelledby="h-feat" style="padding-top:0">
+    <section class="wrap band" id="fonctionnalites" aria-labelledby="h-feat">
       <div class="sec-h">
         <h2 id="h-feat">Tout ce qu'il faut pour comprendre ce que tu écris.</h2>
         <p>Un éditeur, une console, un débogueur et une traduction Python, dans la même fenêtre. Sur la feuille, tu ne
           sais pas si l'algorithme est juste. Ici, tu le vois.</p>
       </div>
       <div class="bento">
-        <article class="card c2">
+        <article class="card c2 tint" style="--tint:#88E5BE">
           <div class="txt">
             <h3>Les tableaux bougent</h3>
             <p>En pas à pas, chaque valeur vole d'une case à l'autre et les indices glissent sous le tableau. Lecture
@@ -2100,9 +2167,8 @@
           </div>
           <div class="vis" style="min-height:196px" role="img"
             aria-label="Exemple d'autocomplétion : après FIN, l'éditeur propose FINPOUR, FINSI, FINTANTQUE et la variable finale.">
-            <div class="mini"><span class="k">POUR</span> i <span class="k">ALLANT DE</span> <span class="n">1</span> à
-              n <span class="k">FAIRE</span></div>
-            <div class="mini"> <span class="k">FIN</span><span class="caret"></span></div>
+            <div class="mini"><span class="k">POUR</span> i <span class="k">ALLANT DE</span> <span class="n">1</span> à n <span class="k">FAIRE</span></div>
+            <div class="mini"><span class="k">FIN</span><span class="caret"></span></div>
             <div class="ac">
               <div class="ac-i sel"><span>FINPOUR</span><em>mot-clé</em></div>
               <div class="ac-i"><span>FINSI</span><em>mot-clé</em></div>
@@ -2111,16 +2177,15 @@
             </div>
           </div>
         </article>
-        <article class="card c3">
+        <article class="card c3 tint" style="--tint:#FFB3B3">
           <div class="txt">
             <h3>Les erreurs se voient pendant la frappe</h3>
             <p>Chaque erreur de syntaxe est signalée avec son numéro de ligne, avant même de lancer le programme.</p>
           </div>
           <div class="vis" role="img"
             aria-label="Exemple de diagnostic : la ligne 7, une boucle POUR jamais fermée, est soulignée en rouge.">
-            <div class="mini"><span class="k">POUR</span> i <span class="k">ALLANT DE</span> <span class="n">1</span> à
-              n <span class="k">FAIRE</span></div>
-            <div class="mini bad"> <span>f <span class="o">&lt;-</span> f * i</span></div>
+            <div class="mini"><span class="k">POUR</span> i <span class="k">ALLANT DE</span> <span class="n">1</span> à n <span class="k">FAIRE</span></div>
+            <div class="mini bad">  <span>f <span class="o">&lt;-</span> f * i</span></div>
             <div class="diag">Ligne 7 : cette boucle POUR n'est jamais fermée. Ajoute FINPOUR.</div>
           </div>
         </article>
@@ -2138,7 +2203,7 @@
                 class="val">1</span></div>
           </div>
         </article>
-        <article class="card c2">
+        <article class="card c2 tint" style="--tint:#F0CE8A">
           <div class="txt">
             <h3>Traduction en Python</h3>
             <p>Passe de la feuille à un vrai langage. Chaque traduction est vérifiée en l'exécutant.</p>
@@ -2167,7 +2232,7 @@
             <div class="ex-i">Tri par échange (tableau en donnée-résultat)</div>
           </div>
         </article>
-        <article class="card c3">
+        <article class="card c3 tint" style="--tint:#A9CFFF">
           <div class="txt">
             <h3>Tes fichiers restent à toi</h3>
             <p>Ouvre et sauvegarde des fichiers <code>.algo</code>. Règle la taille du texte, annule et rétablis tes
@@ -2204,9 +2269,9 @@
       </div>
     </section>
 
-    <section class="sec wrap" id="essayer" aria-labelledby="h-try" style="padding-top:0">
+    <section class="night band" id="essayer" aria-labelledby="h-try"><div class="wrap">
       <div class="sec-h">
-        <h2 id="h-try">Essaie le pas à pas. Casse-le aussi.</h2>
+        <h2 id="h-try">Essaie le pas à pas. <span style="white-space:nowrap">Casse-le</span> aussi.</h2>
         <p>Choisis un programme, avance d'une ligne à la fois et regarde les variables changer. Ensuite, retire le
           <code>FIN</code> et lis le message d'erreur.
         </p>
@@ -2263,9 +2328,9 @@
       </div>
       <p class="foot">Aperçu simulé dans la page. L'application fait la même chose avec n'importe quel algorithme que tu
         écris.</p>
-    </section>
+    </div></section>
 
-    <section class="sec wrap" id="langage" aria-labelledby="h-lang" style="padding-top:0">
+    <section class="paper band" id="langage" aria-labelledby="h-lang"><div class="wrap">
       <div class="sec-h">
         <h2 id="h-lang">Le pseudocode, comme sur ton polycopié.</h2>
         <p>Structure, types, boucles, tableaux et sous-programmes avec les trois statuts de paramètres : donnée,
@@ -2309,13 +2374,15 @@
           </div>
         </div>
       </div>
-    </section>
+    </div></section>
 
-    <section class="sec wrap" aria-labelledby="h-trust" style="padding-top:0">
+    <section class="wrap band" aria-labelledby="h-trust">
       <div class="sec-h">
         <h2 id="h-trust">Testé pour ne pas te mentir.</h2>
-        <p>Un outil d'apprentissage qui se trompe est pire que pas d'outil. SenAlgo est vérifié en continu.</p>
+        <p>Un outil d'apprentissage qui se trompe est pire que pas d'outil. Ici, un carré vaut un test, et ils
+          passent tous avant chaque version.</p>
       </div>
+      <canvas class="tests" id="tests" role="img" aria-label="500 carrés passent au vert l'un après l'autre."></canvas>
       <div class="trust">
         <article class="card">
           <div class="ico"><svg class="ic" aria-hidden="true">
@@ -2350,7 +2417,7 @@
       </div>
     </section>
 
-    <section class="sec wrap" id="telecharger" aria-labelledby="h-dl" style="padding-top:0">
+    <section class="night band" id="telecharger" aria-labelledby="h-dl"><div class="wrap">
       <div class="sec-h">
         <h2 id="h-dl">Installe SenAlgo en deux minutes.</h2>
         <p>Choisis ta plateforme. Les paquets viennent directement des releases GitHub, construits par GitHub Actions.
@@ -2436,7 +2503,7 @@
             </li>
             <li>
               <div><b>Lance l'application</b>
-                <p>Dans le dossier extrait, exécute <code>./SenAlgo</code>.</p>
+                <p>Dans le dossier extrait, exécute <code>./senalgo</code>.</p>
               </div>
             </li>
             <li>
@@ -2563,9 +2630,9 @@
             </svg><span>Mise à jour automatique : SenAlgo te propose les prochaines versions.</span></li>
         </ul>
       </div>
-    </section>
+    </div></section>
 
-    <section class="sec wrap" id="faq" aria-labelledby="h-faq" style="padding-top:0">
+    <section class="wrap band faq-grid" id="faq" aria-labelledby="h-faq">
       <div class="sec-h">
         <h2 id="h-faq">Questions fréquentes.</h2>
       </div>
@@ -2579,7 +2646,7 @@
             Les leçons sont gratuites, sans compte, et ta progression est gardée sur ton appareil.</div>
         </details>
         <details>
-          <summary>Windows affiche un avertissement au lancement. Est-ce normal ?<svg class="ic" aria-hidden="true">
+          <summary>Windows affiche un avertissement au lancement. Est-ce normal&nbsp;?<svg class="ic" aria-hidden="true">
               <use href="#i-chev" />
             </svg></summary>
           <div class="ans">Oui. SmartScreen réagit parce que l'exécutable n'est pas signé par un certificat payant.
@@ -2631,10 +2698,10 @@
       </div>
     </section>
 
-    <section class="sec wrap" id="contact" aria-labelledby="h-contact" style="padding-top:0">
+    <section class="wrap band" id="contact" aria-labelledby="h-contact" style="padding-top:0">
       <div class="sec-h">
         <h2 id="h-contact">Besoin d'aide ou d'un échange ?</h2>
-        <p class="lead" style="margin-top:10px;max-width:58ch;color:var(--muted)">Une question sur SenAlgo, un retour
+        <p>Une question sur SenAlgo, un retour
           d'expérience ou une proposition de collaboration ? Contacte-moi directement.</p>
       </div>
       <div class="contact-grid">
@@ -2659,11 +2726,10 @@
       </div>
     </section>
 
-    <section class="wrap" aria-labelledby="h-final">
-      <div class="final">
-        <h2 id="h-final">Ton prochain algorithme t'attend.</h2>
-        <p style="color:var(--muted);max-width:52ch">Télécharge SenAlgo, tape ton premier <code
-            style="font:400 14px var(--font-mono);background:var(--raised);padding:1px 6px;border-radius:6px">ALGORITHME</code>
+    <section class="final-band" aria-labelledby="h-final">
+      <div class="wrap final">
+        <h2 id="h-final">Ton prochain algorithme t'attend<span class="caret" aria-hidden="true"></span></h2>
+        <p>Télécharge SenAlgo, tape ton premier <code>ALGORITHME</code>
           et regarde-le tourner.</p>
         <div class="cta-row">
           <a class="pill primary lg" href="#telecharger"><svg class="ic" aria-hidden="true">
@@ -2718,22 +2784,48 @@
       function effective() { var t = root.getAttribute('data-theme'); if (t) return t; return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark' }
       function syncTheme() { $('#theme').setAttribute('data-eff', effective()); $('#theme').setAttribute('aria-label', effective() === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre') }
       try { var saved = localStorage.getItem('senalgo-theme'); if (saved) root.setAttribute('data-theme', saved) } catch (e) { }
-      $('#theme').addEventListener('click', function () { var n = effective() === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', n); try { localStorage.setItem('senalgo-theme', n) } catch (e) { } syncTheme() });
+      $('#theme').addEventListener('click', function () { 
+        var n = effective() === 'dark' ? 'light' : 'dark', b = this.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        function set() { root.setAttribute('data-theme', n); syncTheme() }
+        try { localStorage.setItem('senalgo-theme', n) } catch (e) { }
+        if (reduce || !document.startViewTransition) { set(); return }
+        document.startViewTransition(set).ready.then(function () {
+          var c = ' at ' + x + 'px ' + y + 'px)';
+          root.animate({ clipPath: ['circle(0px' + c, 'circle(' + Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px' + c] }, { duration: 650, easing: 'cubic-bezier(.65,0,.35,1)', pseudoElement: '::view-transition-new(root)' });
+        }).catch(function () { });
+      });
       try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', syncTheme) } catch (e) { }
       syncTheme();
 
       var nav = $('.nav');
-      var menuBtn = $('#menu');
-      function closeMenu() {
-        if (nav.classList.contains('open')) {
-          nav.classList.remove('open');
-          menuBtn.setAttribute('aria-expanded', 'false');
-        }
+      // La barre prend la palette de la bande qu'elle survole et suit la section lue.
+      var bands = $$('main .night, main .paper, main .final-band'), ind = $('.nav-ind'), wait = false;
+      var spots = $$('#links a[href^="#"]').map(function (a) { return { a: a, s: $(a.getAttribute('href')) } });
+      function navSync() {
+        wait = false;
+        var under = bands.filter(function (b) { var r = b.getBoundingClientRect(); return r.top <= 42 && r.bottom > 42 })[0];
+        nav.classList.toggle('night', !!under && !under.classList.contains('paper'));
+        nav.classList.toggle('paper', !!under && under.classList.contains('paper'));
+        var now = null;
+        spots.forEach(function (x) { if (x.s.getBoundingClientRect().top <= innerHeight * .4) { if (!now || x.s.offsetTop > now.s.offsetTop) now = x } });
+        spots.forEach(function (x) { if (x === now) x.a.setAttribute('aria-current', 'true'); else x.a.removeAttribute('aria-current') });
+        var on = now && now.a.offsetWidth;
+        ind.style.opacity = on ? 1 : 0;
+        if (on) { ind.style.width = now.a.offsetWidth + 'px'; ind.style.transform = 'translateX(' + now.a.offsetLeft + 'px)' }
       }
+      function navAsk() { if (!wait) { wait = true; requestAnimationFrame(navSync) } }
+      addEventListener('scroll', navAsk, { passive: true }); addEventListener('resize', navAsk); navSync();
+      if (document.fonts) document.fonts.ready.then(navAsk);
+      var menuBtn = $('#menu');
+      function setMenu(o) {
+        nav.classList.toggle('open', o); root.classList.toggle('menu-open', o);
+        menuBtn.setAttribute('aria-expanded', o); menuBtn.setAttribute('aria-label', o ? 'Fermer le menu' : 'Ouvrir le menu');
+      }
+      function closeMenu() { if (nav.classList.contains('open')) setMenu(false) }
+      matchMedia('(min-width:961px)').addEventListener('change', closeMenu);
       menuBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var o = nav.classList.toggle('open');
-        this.setAttribute('aria-expanded', o);
+        setMenu(!nav.classList.contains('open'));
       });
       document.addEventListener('click', function (e) {
         if (!e.target.closest('#links') && !e.target.closest('#menu')) {
@@ -2741,7 +2833,7 @@
         }
       });
       document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeMenu();
+        if (e.key === 'Escape' && nav.classList.contains('open')) { closeMenu(); menuBtn.focus() }
       });
       $$('#links a').forEach(function (a) {
         a.addEventListener('click', closeMenu);
@@ -2782,6 +2874,7 @@
         }
         return out + esc(line.slice(last));
       }
+      window.senalgoHl = hl;
 
       function build(p) { var v = {}, o = ''; return p.steps.map(function (s) { if (s.set) for (var k in s.set) v[k] = s.set[k]; if (s.out) o += s.out; return { l: s.l, v: JSON.parse(JSON.stringify(v)), out: o, note: s.note } }) }
       var P = {};
@@ -2960,6 +3053,7 @@
       });
     })();
   </script>
+  <script src="/scene.js"></script>
 
 </body>
 
