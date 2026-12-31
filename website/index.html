@@ -2493,21 +2493,24 @@ FIN</pre>
         <div class="card">
           <ol class="steps">
             <li>
-              <div><b>Extrais l'archive</b>
-                <div class="cmd"><code>tar -xzf SenAlgo-linux-x64.tar.gz</code><button type="button"
-                    data-copy="tar -xzf SenAlgo-linux-x64.tar.gz"><svg class="ic" aria-hidden="true"
+              <div><b>Ouvre un terminal là où est le fichier</b>
+                <p>Va dans ton dossier Téléchargements, fais un clic droit dans le vide, puis «&nbsp;Ouvrir dans un
+                  terminal&nbsp;».</p>
+              </div>
+            </li>
+            <li>
+              <div><b>Décompresse SenAlgo et entre dans son dossier</b>
+                <p>Colle cette ligne dans le terminal, puis appuie sur Entrée.</p>
+                <div class="cmd"><code>tar -xzf SenAlgo-linux-x64.tar.gz &amp;&amp; cd SenAlgo</code><button type="button"
+                    data-copy="tar -xzf SenAlgo-linux-x64.tar.gz &amp;&amp; cd SenAlgo"><svg class="ic" aria-hidden="true"
                       style="width:16px;height:16px">
                       <use href="#i-copy" />
                     </svg><span>Copier</span></button></div>
               </div>
             </li>
             <li>
-              <div><b>Lance l'application</b>
-                <p>Dans le dossier extrait, exécute <code>./senalgo</code>.</p>
-              </div>
-            </li>
-            <li>
-              <div><b>Ajoute-la au menu des applications (facultatif)</b>
+              <div><b>Ajoute SenAlgo à ton menu d'applications</b>
+                <p>Dans le même terminal, colle cette ligne, puis appuie sur Entrée.</p>
                 <div class="cmd"><code>./packaging/install-desktop-entry.sh .</code><button type="button"
                     data-copy="./packaging/install-desktop-entry.sh ."><svg class="ic" aria-hidden="true"
                       style="width:16px;height:16px">
@@ -2515,7 +2518,16 @@ FIN</pre>
                     </svg><span>Copier</span></button></div>
               </div>
             </li>
+            <li>
+              <div><b>Ouvre SenAlgo</b>
+                <p>Cherche « SenAlgo » dans ton menu, comme pour tes autres applications. Tu n'as plus besoin du
+                  terminal.</p>
+              </div>
+            </li>
           </ol>
+          <div class="note"><b>Garde le dossier SenAlgo.</b> L'application est dedans. Si tu le déplaces, ouvre un
+            terminal dans ce dossier et refais l'étape 3. Pour lancer SenAlgo sans l'ajouter au menu, tape
+            <code>./senalgo</code> à la place.</div>
         </div>
       </div>
 
