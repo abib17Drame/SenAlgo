@@ -257,7 +257,7 @@ La couverture porte sur l'analyse lexicale, l'analyse syntaxique, l'analyse sém
 
 Trois familles de tests méritent d'être signalées :
 
-- **Traduction Python vérifiée par exécution.** Chaque programme est exécuté par l'interpréteur SenAlgo *et* par `python3` ; les deux sorties doivent coïncider au caractère près. Une traduction plausible mais fausse ne peut donc pas passer.
+- **Traduction Python vérifiée par exécution.** Chaque programme est exécuté par l'interpréteur SenAlgo *et* par `python3` ; les deux sorties doivent coïncider au caractère près. Les 19 exemples y passent tous, avec de vraies saisies. Une traduction plausible mais fausse est ainsi repérée sur tous les programmes testés.
 - **Absence de faux positifs.** Les 19 exemples doivent produire zéro avertissement sémantique. Un analyseur qui crie au loup sur du code correct est pire qu'une absence d'analyse : il apprend à ignorer les avertissements, et depuis que les erreurs bloquent l'exécution, un seul faux positif empêcherait carrément de travailler.
 - **Le refus d'exécuter est vérifié par son effet.** Le programme fautif du test affiche quelque chose *avant* la ligne en faute : si le blocage cessait de fonctionner, cet affichage apparaîtrait. Un test qui se contenterait de chercher le message « Exécution refusée » passerait encore.
 
@@ -272,6 +272,8 @@ committer, conventions de code et de messages) tiennent en une page :
 - **`Fin` ne peut pas servir de nom de variable.** Le mot ferme un bloc, l'accepter comme variable rendrait la fin des sous-programmes indécidable. Le message le dit et propose un autre nom.
 - **Types personnalisés non implémentés.** `Type`, `Structure` et `Enregistrement` sont reconnus par l'analyseur lexical mais lèvent une erreur explicite plutôt que d'être ignorés en silence.
 - **Traduction Python** : un tableau dont la borne inférieure ne peut pas être déterminée à la déclaration (paramètre sans bornes explicites) est supposé indexé à partir de 0.
+- **Traduction Python** : un indice trop petit, comme `t[0]` sur `TABLEAU[1..3]`, est refusé par SenAlgo, mais Python lit alors la case en partant de la fin.
+- **Traduction Python** : un booléen affiché s'écrit `true` dans SenAlgo et `True` en Python.
 
 ## Licence
 

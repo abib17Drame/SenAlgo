@@ -1,5 +1,6 @@
 import '../ast/ast.dart';
 import '../lexer/token.dart';
+import 'noms_python.dart';
 
 /// Traduit un programme SenAlgo (AST) en code Python équivalent.
 /// Limites connues (documentées plutôt que cachées) :
@@ -38,6 +39,9 @@ class PythonTranspiler implements ASTVisitor<String> {
   /// renvoie en Python un tuple `(valeur, sortie1, …)` : il faut donc une
   /// cible supplémentaire pour la valeur de retour.
   final Set<String> _functionNames = {};
+
+  /// Noms Python du programme, et variables partagées avec les sous-programmes.
+  late final NomsPython _noms;
 
   /// Lignes à émettre juste avant l'instruction en cours.
   ///
@@ -122,10 +126,41 @@ class PythonTranspiler implements ASTVisitor<String> {
     return '($indexPy) - ($lower)';
   }
 
-  String _pyName(String name) => name;
+  String _var(String nom) => _noms.variable(nom);
+
+  void _emitGlobal(Iterable<String> noms) {
+    if (noms.isNotEmpty) _line('global ${noms.map(_var).join(', ')}');
+  }
+
+  void _registerArray(ArrayDeclarationNode node) {
+    final lowerPy = node.lowerBound.accept(this);
+    for (final id in node.identifiers) {
+      _arrayLowerBounds[id] = lowerPy;
+      _knownArrays.add(id);
+      _varTypes[id] = node.baseType;
+    }
+  }
+
+  /// Traduit un sous-programme sans que ses noms locaux débordent sur la suite.
+  void _isoler(void Function() traduire) {
+    final bornes = Map.of(_arrayLowerBounds);
+    final tableaux = Set.of(_knownArrays);
+    final types = Map.of(_varTypes);
+    traduire();
+    _arrayLowerBounds..clear()..addAll(bornes);
+    _knownArrays..clear()..addAll(tableaux);
+    _varTypes..clear()..addAll(types);
+  }
+
+  /// Oublie ce que le programme principal disait de [nom], masqué localement.
+  void _masquer(String nom) {
+    _arrayLowerBounds.remove(nom);
+    _knownArrays.remove(nom);
+  }
 
   @override
   String visitProgram(ProgramNode node) {
+    _noms = NomsPython(node);
     _out.writeln('# Code Python généré automatiquement à partir d\'un programme');
     _out.writeln('# SenAlgo. Relis-le : les tableaux à bornes personnalisées');
     _out.writeln('# peuvent encore nécessiter un ajustement manuel.');
@@ -161,6 +196,14 @@ class PythonTranspiler implements ASTVisitor<String> {
         _functionNames.add(decl.name);
       } else if (decl is ProcedureDeclarationNode) {
         _subroutineParams[decl.name] = decl.parameters;
+      } else if (decl is ArrayDeclarationNode) {
+        // Les sous-programmes, traduits en premier, doivent déjà connaître les
+        // bornes des tableaux du programme principal.
+        _registerArray(decl);
+      } else if (decl is VarDeclarationNode) {
+        for (final id in decl.identifiers) {
+          _varTypes[id] = decl.type;
+        }
       }
     }
 
@@ -176,6 +219,7 @@ class PythonTranspiler implements ASTVisitor<String> {
 
     _out.writeln('def main():');
     _indentLevel++;
+    _emitGlobal(_noms.partagees);
     if (topLevelDecls.isEmpty && node.body.statements.isEmpty) {
       _line('pass');
     }
@@ -205,8 +249,9 @@ class PythonTranspiler implements ASTVisitor<String> {
   @override
   String visitVarDeclaration(VarDeclarationNode node) {
     for (final id in node.identifiers) {
+      _masquer(id);
       _varTypes[id] = node.type;
-      _line('$id = ${_pyDefaultForType(node.type)}');
+      _line('${_var(id)} = ${_pyDefaultForType(node.type)}');
     }
     return '';
   }
@@ -215,7 +260,7 @@ class PythonTranspiler implements ASTVisitor<String> {
   String visitConstDeclaration(ConstDeclarationNode node) {
     final valeur = node.value.accept(this);
     _emitPrelude();
-    _line('${node.identifier} = $valeur');
+    _line('${_var(node.identifier)} = $valeur');
     return '';
   }
 
@@ -230,11 +275,9 @@ class PythonTranspiler implements ASTVisitor<String> {
     final lowerPy = node.lowerBound.accept(this);
     final upperPy = node.upperBound.accept(this);
     final defaultVal = _pyDefaultForType(node.baseType);
+    _registerArray(node);
     for (final id in node.identifiers) {
-      _arrayLowerBounds[id] = lowerPy;
-      _knownArrays.add(id);
-      _varTypes[id] = node.baseType;
-      _line('$id = [$defaultVal] * ((($upperPy) - ($lowerPy)) + 1)');
+      _line('${_var(id)} = [$defaultVal] * ((($upperPy) - ($lowerPy)) + 1)');
     }
     return '';
   }
@@ -243,7 +286,7 @@ class PythonTranspiler implements ASTVisitor<String> {
   String visitAssignment(AssignmentNode node) {
     final valeur = node.value.accept(this);
     _emitPrelude();
-    _line('${node.identifier} = $valeur');
+    _line('${_var(node.identifier)} = $valeur');
     return '';
   }
 
@@ -252,26 +295,35 @@ class PythonTranspiler implements ASTVisitor<String> {
     final idxPy = _shiftedIndex(node.identifier, node.index.accept(this));
     final valeur = node.value.accept(this);
     _emitPrelude();
-    _line('${node.identifier}[$idxPy] = $valeur');
+    _line('${_var(node.identifier)}[$idxPy] = $valeur');
     return '';
   }
 
   @override
   String visitIf(IfNode node) {
-    final conditionPy = node.condition.accept(this);
+    _emitCas([
+      (node.condition, node.thenBranch),
+      for (final e in node.elseIfs) (e.condition, e.body),
+    ], node.elseBranch);
+    return '';
+  }
+
+  /// Traduit une suite de cas, dont seul le premier vrai s'exécute.
+  void _emitCas(List<(ASTNode, BlockNode)> cas, BlockNode? sinon) {
+    final conditionPy = cas.first.$1.accept(this);
     _emitPrelude();
     _line('if $conditionPy:');
     _indentLevel++;
-    node.thenBranch.accept(this);
+    cas.first.$2.accept(this);
     _indentLevel--;
     int niveauxImbriques = 0;
-    for (final elseIf in node.elseIfs) {
-      final condPy = elseIf.condition.accept(this);
+    for (final (condition, corps) in cas.skip(1)) {
+      final condPy = condition.accept(this);
       final remontees = _takePrelude();
       if (remontees.isEmpty) {
         _line('elif $condPy:');
         _indentLevel++;
-        elseIf.body.accept(this);
+        corps.accept(this);
         _indentLevel--;
         continue;
       }
@@ -286,17 +338,16 @@ class PythonTranspiler implements ASTVisitor<String> {
       }
       _line('if $condPy:');
       _indentLevel++;
-      elseIf.body.accept(this);
+      corps.accept(this);
       _indentLevel--;
     }
-    if (node.elseBranch != null) {
+    if (sinon != null) {
       _line('else:');
       _indentLevel++;
-      node.elseBranch!.accept(this);
+      sinon.accept(this);
       _indentLevel--;
     }
     _indentLevel -= niveauxImbriques;
-    return '';
   }
 
   @override
@@ -332,10 +383,10 @@ class PythonTranspiler implements ASTVisitor<String> {
     final startPy = node.startValue.accept(this);
     final endPy = node.endValue.accept(this);
     final stepPy = node.step != null ? node.step!.accept(this) : '1';
-    final stepVar = '_pas_${node.identifier}';
+    final stepVar = '_pas_${_var(node.identifier)}';
     _emitPrelude();
     _line('$stepVar = $stepPy');
-    _line('for ${node.identifier} in range($startPy, ($endPy) + (1 if $stepVar > 0 else -1), $stepVar):');
+    _line('for ${_var(node.identifier)} in range($startPy, ($endPy) + (1 if $stepVar > 0 else -1), $stepVar):');
     _indentLevel++;
     node.body.accept(this);
     _indentLevel--;
@@ -365,25 +416,13 @@ class PythonTranspiler implements ASTVisitor<String> {
       if (node.defaultBranch != null) node.defaultBranch!.accept(this);
       return '';
     }
-    bool first = true;
-    for (final c in node.cases) {
-      _line('${first ? 'if' : 'elif'} ${c.guard.accept(this)}:');
-      _indentLevel++;
-      c.body.accept(this);
-      _indentLevel--;
-      first = false;
-    }
-    if (node.defaultBranch != null) {
-      _line('else:');
-      _indentLevel++;
-      node.defaultBranch!.accept(this);
-      _indentLevel--;
-    }
+    _emitCas([for (final c in node.cases) (c.guard, c.body)], node.defaultBranch);
     return '';
   }
 
   void _emitParamInits(List<Parameter> params) {
     for (final p in params) {
+      _masquer(p.name);
       if (p.isArray) {
         _knownArrays.add(p.name);
         _varTypes[p.name] = p.baseType ?? '';
@@ -398,9 +437,9 @@ class PythonTranspiler implements ASTVisitor<String> {
           final lowerPy = p.lowerBound!.accept(this);
           final upperPy = p.upperBound!.accept(this);
           final defaultVal = _pyDefaultForType(p.baseType ?? '');
-          _line('${p.name} = [$defaultVal] * ((($upperPy) - ($lowerPy)) + 1)');
+          _line('${_var(p.name)} = [$defaultVal] * ((($upperPy) - ($lowerPy)) + 1)');
         } else {
-          _line('${p.name} = ${_pyDefaultForType(p.type)}');
+          _line('${_var(p.name)} = ${_pyDefaultForType(p.type)}');
         }
       }
     }
@@ -408,14 +447,20 @@ class PythonTranspiler implements ASTVisitor<String> {
 
   @override
   String visitFunctionDeclaration(FunctionDeclarationNode node) {
-    final paramNames = node.parameters.map((p) => p.name).join(', ');
-    _line('def ${_pyName(node.name)}($paramNames):');
+    _isoler(() => _traduireFunction(node));
+    return '';
+  }
+
+  void _traduireFunction(FunctionDeclarationNode node) {
+    final paramNames = node.parameters.map((p) => _var(p.name)).join(', ');
+    _line('def ${_noms.sousProgramme(node.name)}($paramNames):');
     _indentLevel++;
+    _emitGlobal(_noms.modifieesPar(node.name));
     _emitParamInits(node.parameters);
     for (final d in node.declarations) {
       d.accept(this);
     }
-    final outParams = node.parameters.where((p) => p.mode != ParamMode.donnee).map((p) => p.name).toList();
+    final outParams = node.parameters.where((p) => p.mode != ParamMode.donnee).map((p) => _var(p.name)).toList();
     _outParamStack.add(outParams);
     node.body.accept(this);
     _outParamStack.removeLast();
@@ -424,19 +469,24 @@ class PythonTranspiler implements ASTVisitor<String> {
     }
     _indentLevel--;
     _out.writeln();
-    return '';
   }
 
   @override
   String visitProcedureDeclaration(ProcedureDeclarationNode node) {
-    final paramNames = node.parameters.map((p) => p.name).join(', ');
-    _line('def ${_pyName(node.name)}($paramNames):');
+    _isoler(() => _traduireProcedure(node));
+    return '';
+  }
+
+  void _traduireProcedure(ProcedureDeclarationNode node) {
+    final paramNames = node.parameters.map((p) => _var(p.name)).join(', ');
+    _line('def ${_noms.sousProgramme(node.name)}($paramNames):');
     _indentLevel++;
+    _emitGlobal(_noms.modifieesPar(node.name));
     _emitParamInits(node.parameters);
     for (final d in node.declarations) {
       d.accept(this);
     }
-    final outParams = node.parameters.where((p) => p.mode != ParamMode.donnee).map((p) => p.name).toList();
+    final outParams = node.parameters.where((p) => p.mode != ParamMode.donnee).map((p) => _var(p.name)).toList();
     _outParamStack.add(outParams);
     node.body.accept(this);
     _outParamStack.removeLast();
@@ -445,7 +495,6 @@ class PythonTranspiler implements ASTVisitor<String> {
     }
     _indentLevel--;
     _out.writeln();
-    return '';
   }
 
   @override
@@ -453,6 +502,7 @@ class PythonTranspiler implements ASTVisitor<String> {
     final outParams = _outParamStack.isNotEmpty ? _outParamStack.last : const <String>[];
     if (node.value != null) {
       final valuePy = node.value!.accept(this);
+      _emitPrelude();
       _line(outParams.isEmpty ? 'return $valuePy' : 'return $valuePy, ${outParams.join(', ')}');
     } else {
       _line(outParams.isEmpty ? 'return' : 'return ${outParams.join(', ')}');
@@ -471,12 +521,12 @@ class PythonTranspiler implements ASTVisitor<String> {
         final target = expr.arguments[0];
         if (target is VariableNode) {
           final castFn = _castForType(_varTypes[target.name.lexeme]);
-          _line('${target.name.lexeme} = $castFn(input())');
+          _line('${_var(target.name.lexeme)} = $castFn(input())');
         } else if (target is ArrayAccessNode) {
-          final castFn = _castForType(_varTypes[target.name.lexeme]);
-          final idxPy = _shiftedIndex(target.name.lexeme, target.index.accept(this));
-          _emitPrelude();
-          _line('${target.name.lexeme}[$idxPy] = $castFn(input())');
+          _emitLireCase(target.name.lexeme, target.index);
+        } else if (target is CallNode && target.arguments.length == 1) {
+          // t(i) s'analyse comme un appel, mais désigne une case de t.
+          _emitLireCase(target.callee, target.arguments.first);
         }
         return '';
       }
@@ -507,6 +557,13 @@ class PythonTranspiler implements ASTVisitor<String> {
     return '';
   }
 
+  void _emitLireCase(String tableau, ASTNode index) {
+    final castFn = _castForType(_varTypes[tableau]);
+    final idxPy = _shiftedIndex(tableau, index.accept(this));
+    _emitPrelude();
+    _line('${_var(tableau)}[$idxPy] = $castFn(input())');
+  }
+
   /// Traduit un appel.
   ///
   /// [commeInstruction] indique que l'appel constitue à lui seul une
@@ -525,19 +582,20 @@ class PythonTranspiler implements ASTVisitor<String> {
         final argsPy = node.arguments.map((a) => a.accept(this)).join(', ');
         if (_functionNames.contains(node.callee)) {
           final temp = '_t${_tempCounter++}';
-          _prelude.add('$temp, ${cibles.join(', ')} = ${node.callee}($argsPy)');
+          _prelude.add('$temp, ${cibles.join(', ')} = ${_noms.sousProgramme(node.callee)}($argsPy)');
           return temp;
         }
         // Une procédure n'a pas de valeur : l'employer dans une expression est
         // une erreur du programme source, mais on garde l'effet de bord.
-        _prelude.add('${cibles.join(', ')} = ${node.callee}($argsPy)');
+        _prelude.add('${cibles.join(', ')} = ${_noms.sousProgramme(node.callee)}($argsPy)');
         return 'None';
       }
     }
 
-    if (_knownArrays.contains(node.callee) && node.arguments.length == 1) {
+    if (_knownArrays.contains(node.callee) &&
+        !_subroutineParams.containsKey(node.callee) && node.arguments.length == 1) {
       final idxPy = node.arguments[0].accept(this);
-      return '${node.callee}[${_shiftedIndex(node.callee, idxPy)}]';
+      return '${_var(node.callee)}[${_shiftedIndex(node.callee, idxPy)}]';
     }
     if ({'ecrire', 'écrire', 'afficher'}.contains(calleeLower)) {
       if (node.arguments.isEmpty) return "print('', end='')";
@@ -557,7 +615,7 @@ class PythonTranspiler implements ASTVisitor<String> {
     if (calleeLower == 'entier') return 'int(${node.arguments[0].accept(this)})';
 
     final argsPy = node.arguments.map((a) => a.accept(this)).join(', ');
-    return '${node.callee}($argsPy)';
+    return '${_noms.sousProgramme(node.callee)}($argsPy)';
   }
 
   @override
@@ -606,7 +664,12 @@ class PythonTranspiler implements ASTVisitor<String> {
   String visitLiteral(LiteralNode node) {
     final v = node.value;
     if (v is String) {
-      final escaped = v.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+      final escaped = v
+          .replaceAll('\\', '\\\\')
+          .replaceAll("'", "\\'")
+          .replaceAll('\n', '\\n')
+          .replaceAll('\r', '\\r')
+          .replaceAll('\t', '\\t');
       return "'$escaped'";
     }
     if (v is bool) return v ? 'True' : 'False';
@@ -615,11 +678,11 @@ class PythonTranspiler implements ASTVisitor<String> {
   }
 
   @override
-  String visitVariable(VariableNode node) => node.name.lexeme;
+  String visitVariable(VariableNode node) => _var(node.name.lexeme);
 
   @override
   String visitArrayAccess(ArrayAccessNode node) {
     final idxPy = node.index.accept(this);
-    return '${node.name.lexeme}[${_shiftedIndex(node.name.lexeme, idxPy)}]';
+    return '${_var(node.name.lexeme)}[${_shiftedIndex(node.name.lexeme, idxPy)}]';
   }
 }
