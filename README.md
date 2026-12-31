@@ -18,16 +18,35 @@ DEBUT
 FIN
 ```
 
+Site de présentation : **https://senalgo.vercel.app**
+
 ## Fonctionnalités
 
+- **16 leçons animées en 3D**, des variables à la récursivité, pour apprendre l'algorithmique depuis zéro ([détails](#apprendre)).
 - **Éditeur** avec coloration syntaxique, autocomplétion (mots-clés du langage **et** noms que tu déclares), indentation automatique des blocs et retour à la ligne activable.
 - **Diagnostics en direct** : les erreurs de syntaxe sont signalées pendant la frappe, avec le numéro de ligne, sans avoir à lancer le programme.
 - **Vérification des types**, à deux niveaux : ce qui est certainement faux (`n : entier` recevant une chaîne, un `SI` dont la condition n'est pas booléenne) **empêche le programme de démarrer** ; ce qui est douteux mais défendable se contente d'un avertissement, y compris une variable lue avant d'avoir reçu une valeur. Le type déclaré est ensuite tenu à l'exécution, et toutes les erreurs s'affichent en français avec leur ligne.
 - **Exécution** avec console interactive (`Lire` attend une saisie), interruptible à tout moment : une boucle infinie s'arrête d'un clic sur **Arrêter**. La sortie se copie dans le presse-papier d'un clic.
-- **Débogueur pas à pas** : une instruction à la fois, ligne courante surlignée, explication de ce qui se passe, et panneau des variables mis à jour en direct. Mode automatique disponible.
+- **Débogueur pas à pas** : une instruction à la fois, ligne courante surlignée, explication de ce qui se passe, et panneau des variables mis à jour en direct. Mode automatique disponible, à vitesse réglable. Les **tableaux sont dessinés** : chaque valeur passe d'une case à l'autre et les indices glissent en dessous.
 - **Traduction en Python**, pour transposer un algorithme connu vers un langage réel.
 - **19 exemples** prêts à charger, du plus simple aux sous-programmes : procédure avec paramètre, fonction de saisie contrôlée, paramètres `résultat` et `donnée-résultat`.
+- **Partage par lien** : le programme tient dans l'adresse, à copier ou à envoyer sur WhatsApp. Il s'ouvre dans le navigateur, sans compte, et ne passe par aucun serveur. Un programme trop long pour un lien s'envoie en fichier `.algo`.
+- **Mode clair et mode sombre**, dans toute l'application. Le choix est retenu.
+- **Mise à jour intégrée** sur Windows, Linux et Android : l'application cherche une nouvelle version une fois par jour au plus et propose de l'installer.
 - **Ouverture et sauvegarde** de fichiers `.algo`, et **reprise automatique** : le programme en cours est retrouvé au lancement suivant, même après une fermeture brutale.
+
+## Apprendre
+
+Le chapeau de diplômé, en haut de l'écran, ouvre 16 leçons réparties en cinq
+chapitres : *Les bases*, *Choisir*, *Répéter*, *Les tableaux* et *Les
+sous-programmes*. Chacune se déroule en quatre temps :
+
+1. **L'idée** : la notion en quelques phrases simples.
+2. **Je regarde** : le programme se joue en 3D, avec une phrase par étape. On peut changer les valeurs et relancer.
+3. **Je devine** : à toi de dire ce qui va se passer avant de le voir.
+4. **J'essaie** : des exercices corrigés tout de suite, avec un indice en cas de blocage.
+
+La progression est conservée sur l'appareil.
 
 ## Interface
 
@@ -51,6 +70,11 @@ stockage local de ce navigateur.
 Le site est mis à jour automatiquement depuis `main` par GitHub Actions.
 
 ## Installation
+
+Les paquets prêts à l'emploi pour **Windows**, **Linux** et **Android** sont sur
+la [page des versions](https://github.com/abib17Drame/SenAlgo/releases/latest).
+
+### Depuis les sources
 
 Il faut [Flutter](https://docs.flutter.dev/get-started/install) (développé avec la 3.41.9, Dart SDK `^3.10.1`).
 
@@ -169,7 +193,8 @@ ensemble, et `résultat` accepte le pluriel :
 PROCEDURE MinMax(donnée t(1 : 30) : tableau de réels, résultats mini, maxi : réel)
 ```
 
-La récursivité fonctionne. Une fonction dont le corps ne contient aucun
+La récursivité fonctionne, jusqu'à 10 000 appels imbriqués ; au-delà,
+l'exécution s'arrête en signalant une récursion sans doute infinie. Une fonction dont le corps ne contient aucun
 `RETOURNER` est refusée avant l'exécution ; si elle sort par un chemin qui n'en
 rencontre pas, l'exécution s'arrête avec un message plutôt que de rendre une
 valeur vide.
@@ -202,16 +227,22 @@ lib/
     lexer/                 texte  ->  jetons
     parser/                jetons ->  arbre syntaxique
     ast/                   noeuds de l'arbre + visiteur
+    analyzer/              vérification des types et des variables
     interpreter/           exécution de l'arbre
+    trace/                 enregistrement des étapes, pour les animations
     transpiler/            génération de code Python
+    partage/               programme <-> lien
+    update/                lecture des versions publiées
   state/                   état de l'application (Riverpod)
   ui/
     screens/               écran principal
+    apprendre/             leçons animées et moteur 3D
     widgets/               panneaux et composants réutilisables
     editor/                éditeur de code et indentation
     dialogs/               boîtes de dialogue
     examples/              programmes d'exemple
-    services/              lecture/écriture de fichiers
+    services/              fichiers, sauvegarde automatique, mise à jour
+website/                   site de présentation
 ```
 
 L'interpréteur et le transpileur implémentent le **même visiteur** sur l'arbre syntaxique : ajouter un langage cible ne demande pas de toucher au reste.
@@ -219,15 +250,15 @@ L'interpréteur et le transpileur implémentent le **même visiteur** sur l'arbr
 ## Tests
 
 ```bash
-flutter test        # 351 tests
+flutter test
 flutter analyze     # doit rester à « No issues found! »
 ```
 
-La couverture porte sur l'analyse lexicale, l'analyse syntaxique, l'analyse sémantique, l'exécution, la traduction Python, la validité de chacun des 19 exemples, et l'absence de débordement d'affichage sur six tailles d'écran allant de 320×568 à 1920×1080.
+La couverture porte sur l'analyse lexicale, l'analyse syntaxique, l'analyse sémantique, l'exécution, la traduction Python, les leçons, le partage par lien, la mise à jour, la validité de chacun des 19 exemples, et l'absence de débordement d'affichage sur six tailles d'écran allant de 320×568 à 1920×1080.
 
 Trois familles de tests méritent d'être signalées :
 
-- **Traduction Python vérifiée par exécution.** Chaque programme est exécuté par l'interpréteur SenAlgo *et* par `python3` ; les deux sorties doivent coïncider au caractère près. Une traduction plausible mais fausse ne peut donc pas passer.
+- **Traduction Python vérifiée par exécution.** Chaque programme est exécuté par l'interpréteur SenAlgo *et* par `python3` ; les deux sorties doivent coïncider au caractère près. Les 19 exemples y passent tous, avec de vraies saisies. Une traduction plausible mais fausse est ainsi repérée sur tous les programmes testés.
 - **Absence de faux positifs.** Les 19 exemples doivent produire zéro avertissement sémantique. Un analyseur qui crie au loup sur du code correct est pire qu'une absence d'analyse : il apprend à ignorer les avertissements, et depuis que les erreurs bloquent l'exécution, un seul faux positif empêcherait carrément de travailler.
 - **Le refus d'exécuter est vérifié par son effet.** Le programme fautif du test affiche quelque chose *avant* la ligne en faute : si le blocage cessait de fonctionner, cet affichage apparaîtrait. Un test qui se contenterait de chercher le message « Exécution refusée » passerait encore.
 
@@ -242,3 +273,14 @@ committer, conventions de code et de messages) tiennent en une page :
 - **`Fin` ne peut pas servir de nom de variable.** Le mot ferme un bloc, l'accepter comme variable rendrait la fin des sous-programmes indécidable. Le message le dit et propose un autre nom.
 - **Types personnalisés non implémentés.** `Type`, `Structure` et `Enregistrement` sont reconnus par l'analyseur lexical mais lèvent une erreur explicite plutôt que d'être ignorés en silence.
 - **Traduction Python** : un tableau dont la borne inférieure ne peut pas être déterminée à la déclaration (paramètre sans bornes explicites) est supposé indexé à partir de 0.
+- **Traduction Python** : un indice trop petit, comme `t[0]` sur `TABLEAU[1..3]`, est refusé par SenAlgo, mais Python lit alors la case en partant de la fin.
+- **Traduction Python** : Python limite la récursion à environ 1 000 appels imbriqués, SenAlgo à 10 000.
+- **Traduction Python** : un booléen affiché s'écrit `true` dans SenAlgo et `True` en Python.
+
+## Licence
+
+SenAlgo est distribué sous licence [MIT](LICENSE) : tu peux l'utiliser, le
+modifier et le redistribuer, à condition de conserver la mention de copyright.
+
+Les polices embarquées gardent leur propre licence, la SIL Open Font License :
+[Inter](assets/fonts/Inter-OFL.txt) et [Fira Code](assets/fonts/FiraCode-OFL.txt).

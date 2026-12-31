@@ -25,6 +25,11 @@ class Interpreter implements ASTVisitor<dynamic> {
   /// instruction : c'est ce qui permet d'interrompre une boucle infinie.
   bool _arretDemande = false;
 
+  /// Au-delà, la récursion est tenue pour infinie : mieux vaut un message
+  /// qu'une mémoire qui se remplit sans fin.
+  static const int appelsImbriquesMax = 10000;
+  int _appelsImbriques = 0;
+
   /// Mesure le temps écoulé depuis la dernière fois que l'interpréteur a rendu
   /// la main à la boucle d'événements.
   final Stopwatch _chrono = Stopwatch();
@@ -68,6 +73,7 @@ class Interpreter implements ASTVisitor<dynamic> {
   /// permet au signal d'arrêt du débogueur pas-à-pas de remonter intact.
   Future<void> interpret(ProgramNode program) async {
     _arretDemande = false;
+    _appelsImbriques = 0;
     _chrono
       ..reset()
       ..start();
@@ -436,7 +442,9 @@ class Interpreter implements ASTVisitor<dynamic> {
   Future<dynamic> visitReturn(ReturnNode node) async {
     if (observateur != null) await observateur!.pause(node.anchor?.line);
     final val = node.value != null ? await _evaluate(node.value!) : null;
-    throw ReturnValue(val);
+    // Un RETOURNER n'est pas une erreur : relever la pile à chaque fois coûte
+    // d'autant plus cher que la récursion est profonde.
+    Error.throwWithStackTrace(ReturnValue(val), StackTrace.empty);
   }
 
   @override
@@ -783,6 +791,11 @@ Future<dynamic> _callSubroutine({
     throw "Nombre d'arguments incorrect : ${parameters.length} attendu(s), ${argumentNodes.length} fourni(s).";
   }
 
+  if (interpreter._appelsImbriques >= Interpreter.appelsImbriquesMax) {
+    throw "Trop d'appels imbriqués (${Interpreter.appelsImbriquesMax}) : '$nom' ne s'arrête "
+        "sans doute jamais. Vérifie le cas où il doit cesser de s'appeler.";
+  }
+
   final previousEnv = interpreter.environment;
   final env = Environment(enclosing: closure);
 
@@ -834,15 +847,26 @@ Future<dynamic> _callSubroutine({
   }
 
   dynamic returnVal;
+  Object? erreur;
+  StackTrace? origine;
+  interpreter._appelsImbriques++;
   try {
     await interpreter._execute(body);
-  } catch (rv) {
-    if (rv is ReturnValue) {
-      returnVal = rv.value;
-    } else {
-      interpreter.environment = previousEnv;
-      rethrow;
-    }
+  } on ReturnValue catch (rv) {
+    returnVal = rv.value;
+  } catch (e, pile) {
+    erreur = e;
+    origine = pile;
+  }
+  interpreter._appelsImbriques--;
+
+  // Sans cette pause, la fin d'un appel réveille aussitôt celui qui l'attend,
+  // et ainsi de suite sur la même pile : 200 appels imbriqués la débordaient.
+  await null;
+
+  if (erreur != null) {
+    interpreter.environment = previousEnv;
+    Error.throwWithStackTrace(erreur, origine!);
   }
 
   // Sépare la dernière instruction d'une procédure de ce qu'elle rapporte.
