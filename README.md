@@ -193,7 +193,8 @@ ensemble, et `résultat` accepte le pluriel :
 PROCEDURE MinMax(donnée t(1 : 30) : tableau de réels, résultats mini, maxi : réel)
 ```
 
-La récursivité fonctionne. Une fonction dont le corps ne contient aucun
+La récursivité fonctionne, jusqu'à 10 000 appels imbriqués ; au-delà,
+l'exécution s'arrête en signalant une récursion sans doute infinie. Une fonction dont le corps ne contient aucun
 `RETOURNER` est refusée avant l'exécution ; si elle sort par un chemin qui n'en
 rencontre pas, l'exécution s'arrête avec un message plutôt que de rendre une
 valeur vide.
@@ -273,6 +274,7 @@ committer, conventions de code et de messages) tiennent en une page :
 - **Types personnalisés non implémentés.** `Type`, `Structure` et `Enregistrement` sont reconnus par l'analyseur lexical mais lèvent une erreur explicite plutôt que d'être ignorés en silence.
 - **Traduction Python** : un tableau dont la borne inférieure ne peut pas être déterminée à la déclaration (paramètre sans bornes explicites) est supposé indexé à partir de 0.
 - **Traduction Python** : un indice trop petit, comme `t[0]` sur `TABLEAU[1..3]`, est refusé par SenAlgo, mais Python lit alors la case en partant de la fin.
+- **Traduction Python** : Python limite la récursion à environ 1 000 appels imbriqués, SenAlgo à 10 000.
 - **Traduction Python** : un booléen affiché s'écrit `true` dans SenAlgo et `True` en Python.
 
 ## Licence
