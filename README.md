@@ -242,3 +242,11 @@ committer, conventions de code et de messages) tiennent en une page :
 - **`Fin` ne peut pas servir de nom de variable.** Le mot ferme un bloc, l'accepter comme variable rendrait la fin des sous-programmes indécidable. Le message le dit et propose un autre nom.
 - **Types personnalisés non implémentés.** `Type`, `Structure` et `Enregistrement` sont reconnus par l'analyseur lexical mais lèvent une erreur explicite plutôt que d'être ignorés en silence.
 - **Traduction Python** : un tableau dont la borne inférieure ne peut pas être déterminée à la déclaration (paramètre sans bornes explicites) est supposé indexé à partir de 0.
+
+## Licence
+
+SenAlgo est distribué sous licence [MIT](LICENSE) : tu peux l'utiliser, le
+modifier et le redistribuer, à condition de conserver la mention de copyright.
+
+Les polices embarquées gardent leur propre licence, la SIL Open Font License :
+[Inter](assets/fonts/Inter-OFL.txt) et [Fira Code](assets/fonts/FiraCode-OFL.txt).
